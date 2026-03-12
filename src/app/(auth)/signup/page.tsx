@@ -30,7 +30,7 @@ export default function SignupPage() {
 
   const supabase = createClient();
 
-  async function handleSignup(e: React.FormEvent) {
+  async function handleSignup(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setSuccess(false);
