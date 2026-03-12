@@ -1,0 +1,1073 @@
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Plan to implement                                                            │
+│                                                                              │
+│ AI Chatbot SaaS Dashboard — Technical Architecture Document                  │
+│                                                                              │
+│ 0. Project Context                                                           │
+│                                                                              │
+│ What: A working SaaS demo where users upload PDF/DOCX/TXT/Images and chat    │
+│ with their documents using AI (RAG pipeline).                                │
+│                                                                              │
+│ Why: Portfolio Project 1 of 3 for Upwork. Proves AI integration, full-stack  │
+│ development, and ability to ship polished products. Targets the $50-100/hr   │
+│ "AI/LLM Integration" niche on Upwork.                                        │
+│                                                                              │
+│ Core value proposition to Upwork clients seeing this: "This developer can    │
+│ build RAG pipelines, handle file processing, integrate multiple LLM          │
+│ providers, implement auth and usage limits, and deploy production-grade SaaS │
+│  applications."                                                              │
+│                                                                              │
+│ ---                                                                          │
+│ 1. Tech Stack                                                                │
+│                                                                              │
+│ ┌───────────────┬──────────────────────────┬─────────────────────────────┐   │
+│ │     Layer     │           Tech           │             Why             │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ Framework     │ Next.js 14+ (App Router, │ Server components, API      │   │
+│ │               │  TypeScript)             │ routes, SSR — one codebase  │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ Auth + DB +   │ Supabase (Auth,          │ Single platform, free tier, │   │
+│ │ Storage       │ PostgreSQL, Storage)     │  pgvector built-in          │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │               │                          │ No separate Pinecone        │   │
+│ │ Vector Store  │ pgvector (Supabase)      │ needed, collocated with     │   │
+│ │               │                          │ data                        │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │               │ Jina AI                  │ Free tier (1M tokens/mo),   │   │
+│ │ Embeddings    │ (jina-embeddings-v3, 768 │ asymmetric query/passage    │   │
+│ │               │  dim)                    │ tasks                       │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ LLM (default) │ Google Gemini 2.0 Flash  │ Free tier (15 RPM, 1500     │   │
+│ │               │                          │ RPD), good quality          │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ LLM           │                          │ User can switch in          │   │
+│ │ (switchable)  │ Claude API + OpenAI API  │ settings, shows             │   │
+│ │               │                          │ multi-provider architecture │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │               │ Gemini Vision (2.0       │ Free tier, extracts text    │   │
+│ │ Image OCR     │ Flash)                   │ from images for RAG         │   │
+│ │               │                          │ pipeline                    │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ UI            │ Tailwind CSS + shadcn/ui │ Fast to build, professional │   │
+│ │               │                          │  look                       │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ Deployment    │ Vercel (free tier)       │ Instant deploys, serverless │   │
+│ │               │                          │  functions                  │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ PDF Parsing   │ pdf-parse                │ Server-side text extraction │   │
+│ ├───────────────┼──────────────────────────┼─────────────────────────────┤   │
+│ │ DOCX Parsing  │ mammoth.js               │ Server-side DOCX to text    │   │
+│ └───────────────┴──────────────────────────┴─────────────────────────────┘   │
+│                                                                              │
+│ Monthly cost to run: Under $5 (Gemini free, Jina free, Supabase free, Vercel │
+│  free).                                                                      │
+│                                                                              │
+│ ---                                                                          │
+│ 2. Database Schema                                                           │
+│                                                                              │
+│ All tables in Supabase PostgreSQL. pgvector extension enabled.               │
+│                                                                              │
+│ CREATE EXTENSION IF NOT EXISTS vector;                                       │
+│                                                                              │
+│ Table: profiles                                                              │
+│                                                                              │
+│ ┌────────────────────┬─────────────┬─────────────────────┬────────────────┐  │
+│ │       Column       │    Type     │     Constraints     │  Description   │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │                    │             │ PK, FK →            │                │  │
+│ │ id                 │ uuid        │ auth.users(id) ON   │                │  │
+│ │                    │             │ DELETE CASCADE      │                │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │                    │             │                     │ Copied from    │  │
+│ │ email              │ text        │ NOT NULL            │ auth for       │  │
+│ │                    │             │                     │ querying       │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │ full_name          │ text        │                     │ Display name   │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │ avatar_url         │ text        │                     │ Profile        │  │
+│ │                    │             │                     │ picture URL    │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │                    │             │ NOT NULL DEFAULT    │ 'gemini' /     │  │
+│ │ preferred_provider │ text        │ 'gemini'            │ 'claude' /     │  │
+│ │                    │             │                     │ 'openai'       │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │                    │             │ NOT NULL DEFAULT    │ 'free' / 'pro' │  │
+│ │ tier               │ text        │ 'free'              │  (pro is       │  │
+│ │                    │             │                     │ cosmetic)      │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │ created_at         │ timestamptz │ NOT NULL DEFAULT    │                │  │
+│ │                    │             │ now()               │                │  │
+│ ├────────────────────┼─────────────┼─────────────────────┼────────────────┤  │
+│ │ updated_at         │ timestamptz │ NOT NULL DEFAULT    │                │  │
+│ │                    │             │ now()               │                │  │
+│ └────────────────────┴─────────────┴─────────────────────┴────────────────┘  │
+│                                                                              │
+│ Table: api_keys                                                              │
+│                                                                              │
+│ ┌───────────────┬─────────────┬─────────────────────────┬─────────────────┐  │
+│ │    Column     │    Type     │       Constraints       │   Description   │  │
+│ ├───────────────┼─────────────┼─────────────────────────┼─────────────────┤  │
+│ │ id            │ uuid        │ PK DEFAULT              │                 │  │
+│ │               │             │ gen_random_uuid()       │                 │  │
+│ ├───────────────┼─────────────┼─────────────────────────┼─────────────────┤  │
+│ │               │             │ NOT NULL, FK →          │                 │  │
+│ │ user_id       │ uuid        │ profiles(id) ON DELETE  │                 │  │
+│ │               │             │ CASCADE                 │                 │  │
+│ ├───────────────┼─────────────┼─────────────────────────┼─────────────────┤  │
+│ │               │             │                         │ 'gemini' /      │  │
+│ │ provider      │ text        │ NOT NULL                │ 'claude' /      │  │
+│ │               │             │                         │ 'openai'        │  │
+│ ├───────────────┼─────────────┼─────────────────────────┼─────────────────┤  │
+│ │ encrypted_key │ text        │ NOT NULL                │ AES-256-GCM     │  │
+│ │               │             │                         │ encrypted       │  │
+│ ├───────────────┼─────────────┼─────────────────────────┼─────────────────┤  │
+│ │ created_at    │ timestamptz │ NOT NULL DEFAULT now()  │                 │  │
+│ ├───────────────┼─────────────┼─────────────────────────┼─────────────────┤  │
+│ │               │             │                         │ One key per     │  │
+│ │ UNIQUE        │             │ (user_id, provider)     │ provider per    │  │
+│ │               │             │                         │ user            │  │
+│ └───────────────┴─────────────┴─────────────────────────┴─────────────────┘  │
+│                                                                              │
+│ Table: documents                                                             │
+│                                                                              │
+│ Column: id                                                                   │
+│ Type: uuid                                                                   │
+│ Constraints: PK DEFAULT gen_random_uuid()                                    │
+│ Description:                                                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: user_id                                                              │
+│ Type: uuid                                                                   │
+│ Constraints: NOT NULL, FK → profiles(id) ON DELETE CASCADE                   │
+│ Description:                                                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: title                                                                │
+│ Type: text                                                                   │
+│ Constraints: NOT NULL                                                        │
+│ Description: Original filename                                               │
+│ ────────────────────────────────────────                                     │
+│ Column: file_type                                                            │
+│ Type: text                                                                   │
+│ Constraints: NOT NULL                                                        │
+│ Description: 'pdf' / 'docx' / 'txt' / 'image'                                │
+│ ────────────────────────────────────────                                     │
+│ Column: file_size                                                            │
+│ Type: integer                                                                │
+│ Constraints: NOT NULL                                                        │
+│ Description: Size in bytes                                                   │
+│ ────────────────────────────────────────                                     │
+│ Column: storage_path                                                         │
+│ Type: text                                                                   │
+│ Constraints: NOT NULL                                                        │
+│ Description: Supabase Storage path                                           │
+│ ────────────────────────────────────────                                     │
+│ Column: status                                                               │
+│ Type: text                                                                   │
+│ Constraints: NOT NULL DEFAULT 'uploading'                                    │
+│ Description: 'uploading' / 'processing' / 'ready' / 'error'                  │
+│ ────────────────────────────────────────                                     │
+│ Column: error_message                                                        │
+│ Type: text                                                                   │
+│ Constraints:                                                                 │
+│ Description: Error details if status = 'error'                               │
+│ ────────────────────────────────────────                                     │
+│ Column: chunk_count                                                          │
+│ Type: integer                                                                │
+│ Constraints: DEFAULT 0                                                       │
+│ Description: Chunks generated                                                │
+│ ────────────────────────────────────────                                     │
+│ Column: page_count                                                           │
+│ Type: integer                                                                │
+│ Constraints:                                                                 │
+│ Description: For PDFs                                                        │
+│ ────────────────────────────────────────                                     │
+│ Column: extracted_text_preview                                               │
+│ Type: text                                                                   │
+│ Constraints:                                                                 │
+│ Description: First 500 chars                                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: created_at                                                           │
+│ Type: timestamptz                                                            │
+│ Constraints: NOT NULL DEFAULT now()                                          │
+│ Description:                                                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: updated_at                                                           │
+│ Type: timestamptz                                                            │
+│ Constraints: NOT NULL DEFAULT now()                                          │
+│ Description:                                                                 │
+│                                                                              │
+│ Table: document_chunks                                                       │
+│                                                                              │
+│ ┌─────────────┬─────────────┬─────────────────────────┬───────────────────┐  │
+│ │   Column    │    Type     │       Constraints       │    Description    │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │ id          │ uuid        │ PK DEFAULT              │                   │  │
+│ │             │             │ gen_random_uuid()       │                   │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │             │             │ NOT NULL, FK →          │                   │  │
+│ │ document_id │ uuid        │ documents(id) ON DELETE │                   │  │
+│ │             │             │  CASCADE                │                   │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │             │             │ NOT NULL, FK →          │ Denormalized for  │  │
+│ │ user_id     │ uuid        │ profiles(id) ON DELETE  │ RLS perf          │  │
+│ │             │             │ CASCADE                 │                   │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │ content     │ text        │ NOT NULL                │ The text chunk    │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │ embedding   │ vector(768) │ NOT NULL                │ Jina AI 768-dim   │  │
+│ │             │             │                         │ embedding         │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │ chunk_index │ integer     │ NOT NULL                │ Order within      │  │
+│ │             │             │                         │ document          │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │             │             │                         │ { page_number,    │  │
+│ │ metadata    │ jsonb       │ DEFAULT '{}'            │ char_start,       │  │
+│ │             │             │                         │ char_end }        │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │ token_count │ integer     │                         │ Approximate token │  │
+│ │             │             │                         │  count            │  │
+│ ├─────────────┼─────────────┼─────────────────────────┼───────────────────┤  │
+│ │ created_at  │ timestamptz │ NOT NULL DEFAULT now()  │                   │  │
+│ └─────────────┴─────────────┴─────────────────────────┴───────────────────┘  │
+│                                                                              │
+│ Index:                                                                       │
+│ CREATE INDEX ON document_chunks USING ivfflat (embedding vector_cosine_ops)  │
+│ WITH (lists = 100);                                                          │
+│                                                                              │
+│ Table: conversations                                                         │
+│                                                                              │
+│ ┌──────────────┬─────────────┬──────────────────────┬─────────────────────┐  │
+│ │    Column    │    Type     │     Constraints      │     Description     │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │ id           │ uuid        │ PK DEFAULT           │                     │  │
+│ │              │             │ gen_random_uuid()    │                     │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │              │             │ NOT NULL, FK →       │                     │  │
+│ │ user_id      │ uuid        │ profiles(id) ON      │                     │  │
+│ │              │             │ DELETE CASCADE       │                     │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │ title        │ text        │ NOT NULL DEFAULT     │ Auto-generated from │  │
+│ │              │             │ 'New conversation'   │  first message      │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │              │             │ NOT NULL DEFAULT     │ Documents           │  │
+│ │ document_ids │ uuid[]      │ '{}'                 │ referenced in this  │  │
+│ │              │             │                      │ chat                │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │ provider     │ text        │ NOT NULL DEFAULT     │ LLM provider used   │  │
+│ │              │             │ 'gemini'             │                     │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │ model        │ text        │ NOT NULL             │ e.g.                │  │
+│ │              │             │                      │ 'gemini-2.0-flash'  │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │ created_at   │ timestamptz │ NOT NULL DEFAULT     │                     │  │
+│ │              │             │ now()                │                     │  │
+│ ├──────────────┼─────────────┼──────────────────────┼─────────────────────┤  │
+│ │ updated_at   │ timestamptz │ NOT NULL DEFAULT     │                     │  │
+│ │              │             │ now()                │                     │  │
+│ └──────────────┴─────────────┴──────────────────────┴─────────────────────┘  │
+│                                                                              │
+│ Table: messages                                                              │
+│                                                                              │
+│ Column: id                                                                   │
+│ Type: uuid                                                                   │
+│ Constraints: PK DEFAULT gen_random_uuid()                                    │
+│ Description:                                                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: conversation_id                                                      │
+│ Type: uuid                                                                   │
+│ Constraints: NOT NULL, FK → conversations(id) ON DELETE CASCADE              │
+│ Description:                                                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: user_id                                                              │
+│ Type: uuid                                                                   │
+│ Constraints: NOT NULL, FK → profiles(id) ON DELETE CASCADE                   │
+│ Description: Denormalized for RLS                                            │
+│ ────────────────────────────────────────                                     │
+│ Column: role                                                                 │
+│ Type: text                                                                   │
+│ Constraints: NOT NULL                                                        │
+│ Description: 'user' / 'assistant' / 'system'                                 │
+│ ────────────────────────────────────────                                     │
+│ Column: content                                                              │
+│ Type: text                                                                   │
+│ Constraints: NOT NULL                                                        │
+│ Description: Message text                                                    │
+│ ────────────────────────────────────────                                     │
+│ Column: sources                                                              │
+│ Type: jsonb                                                                  │
+│ Constraints:                                                                 │
+│ Description: Array of { chunk_id, document_id, document_title,               │
+│ content_preview,                                                             │
+│   similarity_score }                                                         │
+│ ────────────────────────────────────────                                     │
+│ Column: token_count                                                          │
+│ Type: integer                                                                │
+│ Constraints:                                                                 │
+│ Description: Tokens used                                                     │
+│ ────────────────────────────────────────                                     │
+│ Column: provider                                                             │
+│ Type: text                                                                   │
+│ Constraints:                                                                 │
+│ Description: Provider that generated response                                │
+│ ────────────────────────────────────────                                     │
+│ Column: created_at                                                           │
+│ Type: timestamptz                                                            │
+│ Constraints: NOT NULL DEFAULT now()                                          │
+│ Description:                                                                 │
+│                                                                              │
+│ Table: usage_tracking                                                        │
+│                                                                              │
+│ ┌─────────────────┬─────────┬───────────────────────────┬─────────────────┐  │
+│ │     Column      │  Type   │        Constraints        │   Description   │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │ id              │ uuid    │ PK DEFAULT                │                 │  │
+│ │                 │         │ gen_random_uuid()         │                 │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │                 │         │ NOT NULL, FK →            │                 │  │
+│ │ user_id         │ uuid    │ profiles(id) ON DELETE    │                 │  │
+│ │                 │         │ CASCADE                   │                 │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │ date            │ date    │ NOT NULL DEFAULT          │                 │  │
+│ │                 │         │ CURRENT_DATE              │                 │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │ messages_count  │ integer │ NOT NULL DEFAULT 0        │ Messages sent   │  │
+│ │                 │         │                           │ today           │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │ documents_count │ integer │ NOT NULL DEFAULT 0        │ Docs uploaded   │  │
+│ │                 │         │                           │ today           │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │ tokens_used     │ integer │ NOT NULL DEFAULT 0        │ Total tokens    │  │
+│ │                 │         │                           │ today           │  │
+│ ├─────────────────┼─────────┼───────────────────────────┼─────────────────┤  │
+│ │ UNIQUE          │         │ (user_id, date)           │ One row per     │  │
+│ │                 │         │                           │ user per day    │  │
+│ └─────────────────┴─────────┴───────────────────────────┴─────────────────┘  │
+│                                                                              │
+│ RLS Policies                                                                 │
+│                                                                              │
+│ Every table has RLS enabled. Same pattern on all user-owned tables:          │
+│                                                                              │
+│ ALTER TABLE documents ENABLE ROW LEVEL SECURITY;                             │
+│                                                                              │
+│ CREATE POLICY "Users can view own data" ON documents FOR SELECT USING        │
+│ (auth.uid() = user_id);                                                      │
+│ CREATE POLICY "Users can insert own data" ON documents FOR INSERT WITH CHECK │
+│  (auth.uid() = user_id);                                                     │
+│ CREATE POLICY "Users can update own data" ON documents FOR UPDATE USING      │
+│ (auth.uid() = user_id);                                                      │
+│ CREATE POLICY "Users can delete own data" ON documents FOR DELETE USING      │
+│ (auth.uid() = user_id);                                                      │
+│                                                                              │
+│ Apply to: profiles, api_keys, documents, document_chunks, conversations,     │
+│ messages, usage_tracking.                                                    │
+│                                                                              │
+│ Database Functions                                                           │
+│                                                                              │
+│ Similarity search:                                                           │
+│ CREATE OR REPLACE FUNCTION match_document_chunks(                            │
+│   query_embedding vector(768),                                               │
+│   match_count int DEFAULT 5,                                                 │
+│   filter_document_ids uuid[] DEFAULT NULL,                                   │
+│   similarity_threshold float DEFAULT 0.3                                     │
+│ )                                                                            │
+│ RETURNS TABLE (                                                              │
+│   id uuid, document_id uuid, content text, metadata jsonb, chunk_index       │
+│ integer, similarity float                                                    │
+│ )                                                                            │
+│ LANGUAGE plpgsql SECURITY DEFINER AS $$                                      │
+│ BEGIN                                                                        │
+│   RETURN QUERY                                                               │
+│   SELECT dc.id, dc.document_id, dc.content, dc.metadata, dc.chunk_index,     │
+│     1 - (dc.embedding <=> query_embedding) AS similarity                     │
+│   FROM document_chunks dc                                                    │
+│   WHERE dc.user_id = auth.uid()                                              │
+│     AND (filter_document_ids IS NULL OR dc.document_id =                     │
+│ ANY(filter_document_ids))                                                    │
+│     AND 1 - (dc.embedding <=> query_embedding) > similarity_threshold        │
+│   ORDER BY dc.embedding <=> query_embedding                                  │
+│   LIMIT match_count;                                                         │
+│ END;                                                                         │
+│ $$;                                                                          │
+│                                                                              │
+│ Usage incrementer:                                                           │
+│ CREATE OR REPLACE FUNCTION increment_usage(                                  │
+│   p_user_id uuid, p_field text, p_amount int DEFAULT 1                       │
+│ ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$                       │
+│ BEGIN                                                                        │
+│   INSERT INTO usage_tracking (user_id, date, messages_count,                 │
+│ documents_count)                                                             │
+│   VALUES (p_user_id, CURRENT_DATE,                                           │
+│     CASE WHEN p_field = 'messages_count' THEN p_amount ELSE 0 END,           │
+│     CASE WHEN p_field = 'documents_count' THEN p_amount ELSE 0 END)          │
+│   ON CONFLICT (user_id, date) DO UPDATE SET                                  │
+│     messages_count = usage_tracking.messages_count +                         │
+│       CASE WHEN p_field = 'messages_count' THEN p_amount ELSE 0 END,         │
+│     documents_count = usage_tracking.documents_count +                       │
+│       CASE WHEN p_field = 'documents_count' THEN p_amount ELSE 0 END;        │
+│ END;                                                                         │
+│ $$;                                                                          │
+│                                                                              │
+│ Storage Bucket                                                               │
+│                                                                              │
+│ Bucket: "documents"                                                          │
+│ Public: false                                                                │
+│ Max file size: 10MB                                                          │
+│ Allowed MIME types: application/pdf,                                         │
+│ application/vnd.openxmlformats-officedocument.wordprocessingml.document,     │
+│ text/plain, image/png, image/jpeg, image/webp                                │
+│ Path structure: {user_id}/{document_id}/{original_filename}                  │
+│                                                                              │
+│ ---                                                                          │
+│ 3. RAG Pipeline                                                              │
+│                                                                              │
+│ Upload & Ingestion Flow                                                      │
+│                                                                              │
+│ User uploads file                                                            │
+│   → Validate file type & size                                                │
+│   → Check usage limits (document count)                                      │
+│   → Create `documents` row (status: 'uploading')                             │
+│   → Upload to Supabase Storage                                               │
+│   → Update status to 'processing'                                            │
+│   → Trigger processing via waitUntil() (non-blocking)                        │
+│   → Return response immediately                                              │
+│                                                                              │
+│ Processing Pipeline (background):                                            │
+│   → Download file from Storage                                               │
+│   → Extract text:                                                            │
+│       PDF   → pdf-parse                                                      │
+│       DOCX  → mammoth.js                                                     │
+│       TXT   → Buffer.toString('utf-8')                                       │
+│       Image → Gemini Vision API (OCR)                                        │
+│   → Chunk text (1000 chars, 200 overlap, recursive splitter)                 │
+│   → Embed chunks via Jina AI (batch, up to 100 per request)                  │
+│   → Insert chunks + embeddings into document_chunks                          │
+│   → Update document status to 'ready'                                        │
+│   → On error: status → 'error', save error_message                           │
+│                                                                              │
+│ Chunking Strategy                                                            │
+│                                                                              │
+│ - Algorithm: Recursive Character Text Splitter (custom, no LangChain)        │
+│ - Chunk size: 1000 characters (~200-250 tokens)                              │
+│ - Overlap: 200 characters                                                    │
+│ - Separators (tried in order): ["\n\n", "\n", ". ", " ", ""]                 │
+│ - Metadata per chunk: { page_number, char_start, char_end }                  │
+│                                                                              │
+│ Query Flow                                                                   │
+│                                                                              │
+│ User sends message                                                           │
+│   → Check usage limits (message count)                                       │
+│   → Get/create conversation (with document_ids[])                            │
+│   → Save user message to DB                                                  │
+│   → Embed question via Jina AI (task: "retrieval.query")                     │
+│   → pgvector similarity search (top 5 chunks, filtered by document_ids)      │
+│   → Build prompt:                                                            │
+│       SYSTEM: RAG instructions + cite sources                                │
+│       CONTEXT: Top 5 chunks with document titles                             │
+│       HISTORY: Last 10 messages                                              │
+│       USER: Current question                                                 │
+│   → Stream LLM response (via selected provider)                              │
+│   → On stream complete: save assistant message + sources                     │
+│   → Increment usage_tracking                                                 │
+│                                                                              │
+│ Multi-Document Handling                                                      │
+│                                                                              │
+│ Documents are associated at the conversation level.                          │
+│ conversations.document_ids stores the array. Every query searches across ALL │
+│  selected documents. The match_document_chunks function accepts              │
+│ filter_document_ids uuid[] to scope the search.                              │
+│                                                                              │
+│ Jina AI Embedding Details                                                    │
+│                                                                              │
+│ - Document embedding: task: "retrieval.passage" (768 dimensions)             │
+│ - Query embedding: task: "retrieval.query" (768 dimensions)                  │
+│ - Asymmetric tasks improve retrieval quality — Jina's model is trained to    │
+│ match query-style text to passage-style text.                                │
+│                                                                              │
+│ ---                                                                          │
+│ 4. Multi-Provider LLM Abstraction                                            │
+│                                                                              │
+│ Interface                                                                    │
+│                                                                              │
+│ // src/lib/llm/types.ts                                                      │
+│ export type LLMProvider = "gemini" | "claude" | "openai";                    │
+│                                                                              │
+│ export interface LLMMessage {                                                │
+│   role: "system" | "user" | "assistant";                                     │
+│   content: string;                                                           │
+│ }                                                                            │
+│                                                                              │
+│ export interface LLMStreamOptions {                                          │
+│   messages: LLMMessage[];                                                    │
+│   model?: string;                                                            │
+│   temperature?: number;   // Default 0.3                                     │
+│   maxTokens?: number;     // Default 2048                                    │
+│ }                                                                            │
+│                                                                              │
+│ export interface LLMProviderAdapter {                                        │
+│   readonly provider: LLMProvider;                                            │
+│   readonly defaultModel: string;                                             │
+│   streamChat(options: LLMStreamOptions): Promise<ReadableStream<string>>;    │
+│   generateChat(options: LLMStreamOptions): Promise<string>;                  │
+│ }                                                                            │
+│                                                                              │
+│ Implementations                                                              │
+│                                                                              │
+│ - GeminiAdapter (src/lib/llm/providers/gemini.ts) — uses                     │
+│ @google/generative-ai, default model: gemini-2.0-flash                       │
+│ - ClaudeAdapter (src/lib/llm/providers/claude.ts) — uses @anthropic-ai/sdk,  │
+│ default model: claude-sonnet-4-20250514                                      │
+│ - OpenAIAdapter (src/lib/llm/providers/openai.ts) — uses openai, default     │
+│ model: gpt-4o-mini                                                           │
+│                                                                              │
+│ Provider Factory                                                             │
+│                                                                              │
+│ // src/lib/llm/provider-factory.ts                                           │
+│ export function createLLMProvider(provider: LLMProvider, apiKey: string):    │
+│ LLMProviderAdapter;                                                          │
+│ export async function getApiKeyForProvider(userId: string, provider:         │
+│ LLMProvider, supabase: SupabaseClient): Promise<string>;                     │
+│                                                                              │
+│ API Key Strategy                                                             │
+│                                                                              │
+│ - Demo mode (default): App ships with its own Gemini API key (free tier).    │
+│ Claude and OpenAI keys set as Vercel env vars with per-user rate limiting.   │
+│ - User-provided keys: Users can add their own keys in Settings. Keys         │
+│ encrypted with AES-256-GCM using ENCRYPTION_KEY env var. When set, user's    │
+│ key is used instead of app default.                                          │
+│                                                                              │
+│ ---                                                                          │
+│ 5. API Routes                                                                │
+│                                                                              │
+│ Document Routes                                                              │
+│                                                                              │
+│ ┌────────────────────────────┬────────┬────────────────────────────────────┐ │
+│ │           Route            │ Method │              Purpose               │ │
+│ ├────────────────────────────┼────────┼────────────────────────────────────┤ │
+│ │                            │        │ Upload file, trigger processing.   │ │
+│ │ /api/documents/upload      │ POST   │ Returns { document: { id, status:  │ │
+│ │                            │        │ "processing" } }                   │ │
+│ ├────────────────────────────┼────────┼────────────────────────────────────┤ │
+│ │ /api/documents             │ GET    │ List user's documents. Params:     │ │
+│ │                            │        │ ?status=ready&limit=20&offset=0    │ │
+│ ├────────────────────────────┼────────┼────────────────────────────────────┤ │
+│ │ /api/documents/[id]        │ GET    │ Single document detail with signed │ │
+│ │                            │        │  download URL                      │ │
+│ ├────────────────────────────┼────────┼────────────────────────────────────┤ │
+│ │ /api/documents/[id]        │ DELETE │ Delete document (cascades to       │ │
+│ │                            │        │ chunks)                            │ │
+│ ├────────────────────────────┼────────┼────────────────────────────────────┤ │
+│ │                            │        │ Processing status for polling.     │ │
+│ │ /api/documents/[id]/status │ GET    │ Returns { status, chunk_count,     │ │
+│ │                            │        │ error_message }                    │ │
+│ └────────────────────────────┴────────┴────────────────────────────────────┘ │
+│                                                                              │
+│ Chat Routes                                                                  │
+│                                                                              │
+│ ┌───────────┬────────┬─────────────────────────────────────────────────────┐ │
+│ │   Route   │ Method │                       Purpose                       │ │
+│ ├───────────┼────────┼─────────────────────────────────────────────────────┤ │
+│ │ /api/chat │ POST   │ RAG chat endpoint. Streams SSE response. Body: {    │ │
+│ │           │        │ conversation_id, message, document_ids? }           │ │
+│ └───────────┴────────┴─────────────────────────────────────────────────────┘ │
+│                                                                              │
+│ SSE stream format:                                                           │
+│ data: {"type":"sources","sources":[...]}                                     │
+│ data: {"type":"chunk","content":"The document states..."}                    │
+│ data: {"type":"chunk","content":" that revenue grew..."}                     │
+│ data: {"type":"done","message_id":"uuid","conversation_id":"uuid"}           │
+│                                                                              │
+│ Conversation Routes                                                          │
+│                                                                              │
+│ ┌──────────────────────────────────┬───────────┬──────────────────────────┐  │
+│ │              Route               │  Method   │         Purpose          │  │
+│ ├──────────────────────────────────┼───────────┼──────────────────────────┤  │
+│ │                                  │           │ List conversations with  │  │
+│ │ /api/conversations               │ GET       │ message count, last      │  │
+│ │                                  │           │ message preview          │  │
+│ ├──────────────────────────────────┼───────────┼──────────────────────────┤  │
+│ │                                  │ GET,      │                          │  │
+│ │ /api/conversations/[id]          │ DELETE,   │ Single conversation CRUD │  │
+│ │                                  │ PATCH     │                          │  │
+│ ├──────────────────────────────────┼───────────┼──────────────────────────┤  │
+│ │ /api/conversations/[id]/messages │ GET       │ Paginated messages for a │  │
+│ │                                  │           │  conversation            │  │
+│ └──────────────────────────────────┴───────────┴──────────────────────────┘  │
+│                                                                              │
+│ Settings Routes                                                              │
+│                                                                              │
+│ ┌────────────────────────┬──────────┬─────────────────────────────────────┐  │
+│ │         Route          │  Method  │               Purpose               │  │
+│ ├────────────────────────┼──────────┼─────────────────────────────────────┤  │
+│ │                        │          │ Current profile + which API keys    │  │
+│ │ /api/settings          │ GET      │ are set (boolean, never expose      │  │
+│ │                        │          │ keys)                               │  │
+│ ├────────────────────────┼──────────┼─────────────────────────────────────┤  │
+│ │ /api/settings/provider │ PUT      │ Change preferred LLM provider       │  │
+│ ├────────────────────────┼──────────┼─────────────────────────────────────┤  │
+│ │ /api/settings/api-key  │ PUT,     │ Add/remove user API key (encrypted) │  │
+│ │                        │ DELETE   │                                     │  │
+│ └────────────────────────┴──────────┴─────────────────────────────────────┘  │
+│                                                                              │
+│ Usage Routes                                                                 │
+│                                                                              │
+│ ┌────────────┬────────┬────────────────────────────────────────────────┐     │
+│ │   Route    │ Method │                    Purpose                     │     │
+│ ├────────────┼────────┼────────────────────────────────────────────────┤     │
+│ │ /api/usage │ GET    │ Today's usage vs limits + total document count │     │
+│ └────────────┴────────┴────────────────────────────────────────────────┘     │
+│                                                                              │
+│ ---                                                                          │
+│ 6. Pages & UI                                                                │
+│                                                                              │
+│ Page Map                                                                     │
+│                                                                              │
+│ ┌──────────────────────────┬───────────────┬──────┬───────────────────────┐  │
+│ │          Route           │     Page      │ Auth │      Description      │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /                        │ Landing Page  │ No   │ Marketing page, demo  │  │
+│ │                          │               │      │ CTA                   │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /login                   │ Login         │ No   │ Email/password +      │  │
+│ │                          │               │      │ Google OAuth          │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /signup                  │ Signup        │ No   │ Registration          │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │                          │ Dashboard     │      │ Stats, recent         │  │
+│ │ /dashboard               │ Home          │ Yes  │ conversations, recent │  │
+│ │                          │               │      │  documents            │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /dashboard/documents     │ Documents     │ Yes  │ Upload, list, manage  │  │
+│ │                          │               │      │ documents             │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /dashboard/chat          │ New Chat      │ Yes  │ Select documents,     │  │
+│ │                          │               │      │ start conversation    │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /dashboard/chat/[id]     │ Chat          │ Yes  │ Active conversation   │  │
+│ │                          │               │      │ with streaming        │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /dashboard/conversations │ Conversations │ Yes  │ All past              │  │
+│ │                          │               │      │ conversations         │  │
+│ ├──────────────────────────┼───────────────┼──────┼───────────────────────┤  │
+│ │ /dashboard/settings      │ Settings      │ Yes  │ Profile, LLM          │  │
+│ │                          │               │      │ provider, API keys    │  │
+│ └──────────────────────────┴───────────────┴──────┴───────────────────────┘  │
+│                                                                              │
+│ Dashboard Layout                                                             │
+│                                                                              │
+│ +------------------------------------------+                                 │
+│ |  Sidebar (240px)  |   Main Content Area  |                                 │
+│ |                   |                      |                                 │
+│ |  Logo             |   [Page Content]     |                                 │
+│ |  ─────────────    |                      |                                 │
+│ |  Dashboard        |                      |                                 │
+│ |  Documents        |                      |                                 │
+│ |  New Chat         |                      |                                 │
+│ |  Conversations    |                      |                                 │
+│ |  ─────────────    |                      |                                 │
+│ |  Settings         |                      |                                 │
+│ |  ─────────────    |                      |                                 │
+│ |  Messages: 12/50  |                      |                                 │
+│ |  Docs: 3/5 today  |                      |                                 │
+│ |                   |                      |                                 │
+│ |  [User Avatar]    |                      |                                 │
+│ |  [Logout]         |                      |                                 │
+│ +------------------------------------------+                                 │
+│                                                                              │
+│ Sidebar collapses to hamburger menu on mobile.                               │
+│                                                                              │
+│ Component Architecture (~40 components)                                      │
+│                                                                              │
+│ src/components/                                                              │
+│ ├── ui/                          -- shadcn/ui primitives                     │
+│ ├── layout/                                                                  │
+│ │   ├── sidebar.tsx                                                          │
+│ │   ├── sidebar-nav-item.tsx                                                 │
+│ │   ├── mobile-sidebar.tsx                                                   │
+│ │   ├── header.tsx                                                           │
+│ │   └── user-menu.tsx                                                        │
+│ ├── documents/                                                               │
+│ │   ├── document-upload.tsx      -- Drag-and-drop zone, file validation      │
+│ │   ├── document-upload-progress.tsx                                         │
+│ │   ├── document-list.tsx                                                    │
+│ │   ├── document-card.tsx                                                    │
+│ │   ├── document-status-badge.tsx                                            │
+│ │   ├── document-delete-dialog.tsx                                           │
+│ │   └── document-selector.tsx   -- Multi-select for new conversation         │
+│ ├── chat/                                                                    │
+│ │   ├── chat-interface.tsx      -- Main chat component (streaming, state)    │
+│ │   ├── message-list.tsx                                                     │
+│ │   ├── message-bubble.tsx                                                   │
+│ │   ├── message-sources.tsx     -- Expandable source citations               │
+│ │   ├── chat-input.tsx                                                       │
+│ │   ├── chat-loading.tsx                                                     │
+│ │   ├── chat-welcome.tsx                                                     │
+│ │   └── provider-badge.tsx                                                   │
+│ ├── conversations/                                                           │
+│ │   ├── conversation-list.tsx                                                │
+│ │   ├── conversation-card.tsx                                                │
+│ │   └── conversation-delete-dialog.tsx                                       │
+│ ├── dashboard/                                                               │
+│ │   ├── stats-cards.tsx                                                      │
+│ │   ├── recent-conversations.tsx                                             │
+│ │   └── recent-documents.tsx                                                 │
+│ ├── settings/                                                                │
+│ │   ├── provider-select.tsx                                                  │
+│ │   ├── api-key-form.tsx                                                     │
+│ │   └── profile-form.tsx                                                     │
+│ └── landing/                                                                 │
+│     ├── hero-section.tsx                                                     │
+│     ├── features-section.tsx                                                 │
+│     ├── demo-section.tsx                                                     │
+│     ├── tech-stack-section.tsx                                               │
+│     └── footer.tsx                                                           │
+│                                                                              │
+│ State Management                                                             │
+│                                                                              │
+│ - Server Components by default for data fetching (document list,             │
+│ conversations, stats)                                                        │
+│ - Client Components only for interactivity (chat streaming, forms, upload)   │
+│ - No global state library — useState/useReducer + URL state via              │
+│ useSearchParams                                                              │
+│ - Optimistic updates for chat: message appears immediately, transitions      │
+│ through sending → streaming → sent                                           │
+│                                                                              │
+│ ---                                                                          │
+│ 7. File Processing Pipeline                                                  │
+│                                                                              │
+│ Per-Format Extractors                                                        │
+│                                                                              │
+│ ┌────────┬────────────────────────────┬───────────────────────────────────┐  │
+│ │ File   │          Library           │               Notes               │  │
+│ │  Type  │                            │                                   │  │
+│ ├────────┼────────────────────────────┼───────────────────────────────────┤  │
+│ │ PDF    │ pdf-parse                  │ Returns text + page count. Pages  │  │
+│ │        │                            │ separated by \f                   │  │
+│ ├────────┼────────────────────────────┼───────────────────────────────────┤  │
+│ │ DOCX   │ mammoth.js                 │ extractRawText() returns plain    │  │
+│ │        │                            │ text                              │  │
+│ ├────────┼────────────────────────────┼───────────────────────────────────┤  │
+│ │ TXT    │ Buffer.toString('utf-8')   │ Trivial                           │  │
+│ ├────────┼────────────────────────────┼───────────────────────────────────┤  │
+│ │ Image  │ Gemini Vision API (2.0     │ Sends base64 image with OCR       │  │
+│ │        │ Flash)                     │ prompt, returns extracted text    │  │
+│ └────────┴────────────────────────────┴───────────────────────────────────┘  │
+│                                                                              │
+│ Background Processing                                                        │
+│                                                                              │
+│ Uses waitUntil() from next/server — keeps serverless function alive up to    │
+│ 60s after response is sent. Client polls /api/documents/[id]/status every 2  │
+│ seconds until status is 'ready' or 'error'.                                  │
+│                                                                              │
+│ Error Handling                                                               │
+│                                                                              │
+│ ┌──────────────────────────┬──────────────────────────────────────────────┐  │
+│ │          Error           │                   Handling                   │  │
+│ ├──────────────────────────┼──────────────────────────────────────────────┤  │
+│ │ File too large / wrong   │ Rejected at validation, client-side error    │  │
+│ │ type                     │                                              │  │
+│ ├──────────────────────────┼──────────────────────────────────────────────┤  │
+│ │ Storage upload fails     │ Document → 'error', "Upload failed, try      │  │
+│ │                          │ again"                                       │  │
+│ ├──────────────────────────┼──────────────────────────────────────────────┤  │
+│ │ PDF parsing fails        │ Document → 'error' with message              │  │
+│ │ (encrypted PDF)          │                                              │  │
+│ ├──────────────────────────┼──────────────────────────────────────────────┤  │
+│ │ Embedding API rate limit │ Document → 'error', "Try again in a minute"  │  │
+│ ├──────────────────────────┼──────────────────────────────────────────────┤  │
+│ │ waitUntil timeout (60s)  │ Large docs may be cut off. Keep docs under   │  │
+│ │                          │ ~50 pages for demo.                          │  │
+│ └──────────────────────────┴──────────────────────────────────────────────┘  │
+│                                                                              │
+│ ---                                                                          │
+│ 8. Free Tier & Usage Limits                                                  │
+│                                                                              │
+│ ┌────────────────────────┬─────────────────┬─────────────────────────────┐   │
+│ │        Resource        │ Free Tier Limit │            Scope            │   │
+│ ├────────────────────────┼─────────────────┼─────────────────────────────┤   │
+│ │ Documents uploaded     │ 5 per day       │ Resets daily (UTC midnight) │   │
+│ ├────────────────────────┼─────────────────┼─────────────────────────────┤   │
+│ │ Total documents stored │ 20              │ Lifetime per account        │   │
+│ ├────────────────────────┼─────────────────┼─────────────────────────────┤   │
+│ │ Messages sent          │ 50 per day      │ Resets daily (UTC midnight) │   │
+│ ├────────────────────────┼─────────────────┼─────────────────────────────┤   │
+│ │ File size              │ 10 MB per file  │ Per upload                  │   │
+│ └────────────────────────┴─────────────────┴─────────────────────────────┘   │
+│                                                                              │
+│ Enforcement: Server-side check in API route before operation. Client also    │
+│ checks for UX.                                                               │
+│                                                                              │
+│ UI: Sidebar shows Messages: 12/50, Docs: 3/5 today. When limit reached:      │
+│ button disabled + toast notification + subtle "Upgrade to Pro" upsell        │
+│ (cosmetic, no actual payment — shows SaaS thinking).                         │
+│                                                                              │
+│ ---                                                                          │
+│ 9. Project Structure                                                         │
+│                                                                              │
+│ src/                                                                         │
+│ ├── app/                                                                     │
+│ │   ├── layout.tsx                                                           │
+│ │   ├── globals.css                                                          │
+│ │   ├── (marketing)/                                                         │
+│ │   │   ├── layout.tsx                                                       │
+│ │   │   └── page.tsx                        -- Landing page                  │
+│ │   ├── (auth)/                                                              │
+│ │   │   ├── layout.tsx                                                       │
+│ │   │   ├── login/page.tsx                                                   │
+│ │   │   ├── signup/page.tsx                                                  │
+│ │   │   └── callback/route.ts              -- OAuth callback                 │
+│ │   ├── dashboard/                                                           │
+│ │   │   ├── layout.tsx                      -- Sidebar + content             │
+│ │   │   ├── page.tsx                        -- Dashboard home                │
+│ │   │   ├── documents/page.tsx                                               │
+│ │   │   ├── chat/page.tsx                   -- New chat                      │
+│ │   │   ├── chat/[id]/page.tsx              -- Active chat                   │
+│ │   │   ├── conversations/page.tsx                                           │
+│ │   │   └── settings/page.tsx                                                │
+│ │   └── api/                                                                 │
+│ │       ├── chat/route.ts                                                    │
+│ │       ├── documents/upload/route.ts                                        │
+│ │       ├── documents/route.ts                                               │
+│ │       ├── documents/[id]/route.ts                                          │
+│ │       ├── documents/[id]/status/route.ts                                   │
+│ │       ├── conversations/route.ts                                           │
+│ │       ├── conversations/[id]/route.ts                                      │
+│ │       ├── conversations/[id]/messages/route.ts                             │
+│ │       ├── settings/route.ts                                                │
+│ │       ├── settings/provider/route.ts                                       │
+│ │       ├── settings/api-key/route.ts                                        │
+│ │       └── usage/route.ts                                                   │
+│ ├── components/                              -- (~40 components, see Section │
+│  6)                                                                          │
+│ ├── lib/                                                                     │
+│ │   ├── supabase/                                                            │
+│ │   │   ├── client.ts                       -- Browser client                │
+│ │   │   ├── server.ts                       -- Server component + route      │
+│ handler clients                                                              │
+│ │   │   ├── service-role.ts                 -- For background processing     │
+│ │   │   └── middleware.ts                   -- Session refresh               │
+│ │   ├── llm/                                                                 │
+│ │   │   ├── types.ts                        -- LLMProviderAdapter interface  │
+│ │   │   ├── provider-factory.ts             -- createLLMProvider(),          │
+│ getApiKeyForProvider()                                                       │
+│ │   │   └── providers/                                                       │
+│ │   │       ├── gemini.ts                                                    │
+│ │   │       ├── claude.ts                                                    │
+│ │   │       └── openai.ts                                                    │
+│ │   ├── processing/                                                          │
+│ │   │   ├── pipeline.ts                     -- processDocument()             │
+│ orchestrator                                                                 │
+│ │   │   ├── extractors.ts                   -- Per-format text extractors    │
+│ │   │   ├── chunker.ts                      -- Recursive character text      │
+│ splitter                                                                     │
+│ │   │   └── validation.ts                   -- File type/size validation     │
+│ │   ├── embeddings/                                                          │
+│ │   │   └── jina.ts                         -- embedTexts(), embedQuery()    │
+│ │   ├── rag/                                                                 │
+│ │   │   └── prompt-builder.ts               -- buildRAGPrompt()              │
+│ │   ├── usage/                                                               │
+│ │   │   └── check-limits.ts                 -- checkUsageLimits(), LIMITS    │
+│ config                                                                       │
+│ │   ├── crypto/                                                              │
+│ │   │   └── encrypt.ts                      -- AES-256-GCM encrypt/decrypt   │
+│ │   └── utils.ts                            -- cn(), formatDate(), etc.      │
+│ ├── hooks/                                                                   │
+│ │   ├── use-document-status.ts              -- Polling for processing status │
+│ │   └── use-usage.ts                        -- Fetch/cache usage data        │
+│ ├── types/                                                                   │
+│ │   ├── database.ts                         -- Supabase generated types      │
+│ │   └── index.ts                            -- App-level types               │
+│ ├── middleware.ts                            -- Auth redirect, session       │
+│ refresh                                                                      │
+│ └── supabase/                                                                │
+│     └── migrations/                                                          │
+│         ├── 001_enable_pgvector.sql                                          │
+│         ├── 002_create_tables.sql                                            │
+│         ├── 003_create_rls_policies.sql                                      │
+│         ├── 004_create_functions.sql                                         │
+│         ├── 005_create_indexes.sql                                           │
+│         └── 006_create_storage_bucket.sql                                    │
+│                                                                              │
+│ Environment Variables                                                        │
+│                                                                              │
+│ NEXT_PUBLIC_SUPABASE_URL=                                                    │
+│ NEXT_PUBLIC_SUPABASE_ANON_KEY=                                               │
+│ SUPABASE_SERVICE_ROLE_KEY=                                                   │
+│ GEMINI_API_KEY=                                                              │
+│ ANTHROPIC_API_KEY=                                                           │
+│ OPENAI_API_KEY=                                                              │
+│ JINA_API_KEY=                                                                │
+│ ENCRYPTION_KEY=              # 32-byte hex for AES-256-GCM                   │
+│                                                                              │
+│ ---                                                                          │
+│ 10. Phased Build Order                                                       │
+│                                                                              │
+│ Phase 1: Foundation (Days 1-2)                                               │
+│                                                                              │
+│ Goal: Running app with auth, database, and basic navigation.                 │
+│                                                                              │
+│ Tasks:                                                                       │
+│ 1. npx create-next-app@latest docuchat --typescript --tailwind --app         │
+│ --src-dir                                                                    │
+│ 2. Install deps: @supabase/supabase-js, @supabase/ssr, shadcn/ui init        │
+│ 3. Set up Supabase project:                                                  │
+│   - Enable pgvector extension                                                │
+│   - Run all 6 migration SQL files                                            │
+│ 4. Implement Supabase client utilities (client.ts, server.ts,                │
+│ service-role.ts)                                                             │
+│ 5. Implement middleware.ts — session refresh, redirect unauthenticated from  │
+│ /dashboard/*                                                                 │
+│ 6. Build auth pages: /login, /signup, /callback                              │
+│   - Email/password + Google OAuth                                            │
+│   - Auto-create profiles row via Supabase trigger                            │
+│ 7. Build dashboard layout: sidebar, header, mobile sidebar                   │
+│ 8. Build placeholder pages for all dashboard routes                          │
+│                                                                              │
+│ Testable outcome: User can sign up, log in, see empty dashboard with working │
+│  navigation. Logout redirects to login.                                      │
+│                                                                              │
+│ ---                                                                          │
+│ Phase 2: Document Processing & RAG Pipeline (Days 3-5)                       │
+│                                                                              │
+│ Goal: Upload a document and see it processed into searchable chunks.         │
+│                                                                              │
+│ Tasks:                                                                       │
+│ 1. Build document-upload.tsx — drag-and-drop with file validation            │
+│ 2. Implement POST /api/documents/upload                                      │
+│ 3. Implement text extractors (pdf-parse, mammoth, plain text, Gemini Vision  │
+│ OCR)                                                                         │
+│ 4. Implement chunking algorithm (src/lib/processing/chunker.ts)              │
+│ 5. Implement Jina AI embedding client (src/lib/embeddings/jina.ts)           │
+│ 6. Implement full processDocument() pipeline with waitUntil()                │
+│ 7. Implement GET /api/documents/[id]/status for polling                      │
+│ 8. Build useDocumentStatus hook                                              │
+│ 9. Build documents page: list, status badges, delete                         │
+│ 10. Test with sample PDF, DOCX, TXT, and image files                         │
+│                                                                              │
+│ Testable outcome: Upload a PDF → see it transition from "processing" to      │
+│ "ready". Verify chunks exist in Supabase dashboard. Upload an image → verify │
+│  OCR extraction works.                                                       │
+│                                                                              │
+│ ---                                                                          │
+│ Phase 3: Chat Interface & LLM Integration (Days 6-8)                         │
+│                                                                              │
+│ Goal: Ask questions about uploaded documents and get streamed AI responses   │
+│ with source citations.                                                       │
+│                                                                              │
+│ Tasks:                                                                       │
+│ 1. Implement LLM adapter interface + all 3 providers (Gemini, Claude,        │
+│ OpenAI)                                                                      │
+│ 2. Implement provider-factory.ts                                             │
+│ 3. Test match_document_chunks RPC — verify similarity search works           │
+│ 4. Implement buildRAGPrompt() — system prompt, context injection,            │
+│ conversation history                                                         │
+│ 5. Implement POST /api/chat with SSE streaming                               │
+│ 6. Build chat-interface.tsx — message state, streaming, optimistic updates   │
+│ 7. Build message-bubble, message-sources, chat-input components              │
+│ 8. Build document-selector for "new chat" page                               │
+│ 9. Build new chat page + active chat page                                    │
+│ 10. Test: select document → ask question → see streamed response with source │
+│  citations                                                                   │
+│                                                                              │
+│ Testable outcome: Full RAG pipeline works end-to-end. Streamed responses     │
+│ with expandable source citations showing document name, page, and relevant   │
+│ chunk.                                                                       │
+│                                                                              │
+│ ---                                                                          │
+│ Phase 4: Dashboard, Conversations, Settings (Days 9-11)                      │
+│                                                                              │
+│ Goal: Complete application with history, usage tracking, and provider        │
+│ settings.                                                                    │
+│                                                                              │
+│ Tasks:                                                                       │
+│ 1. Implement usage tracking: increment_usage calls in chat and upload routes │
+│ 2. Implement GET /api/usage and checkUsageLimits()                           │
+│ 3. Add usage display to sidebar                                              │
+│ 4. Build dashboard home: stats cards, recent conversations, recent documents │
+│ 5. Build conversations list page                                             │
+│ 6. Build conversation card, delete dialog                                    │
+│ 7. Implement conversation title auto-generation (LLM generates from first    │
+│ message)                                                                     │
+│ 8. Build settings page: provider selection, API key management               │
+│ 9. Implement API key encryption/decryption                                   │
+│ 10. Implement settings API routes                                            │
+│ 11. Enforce usage limits in UI (disable buttons, toast notifications,        │
+│ "Upgrade to Pro")                                                            │
+│                                                                              │
+│ Testable outcome: Dashboard shows real usage data. Conversation history      │
+│ browsable. Provider switching works. Usage limits enforced (try exceeding 50 │
+│  messages).                                                                  │
+│                                                                              │
+│ ---                                                                          │
+│ Phase 5: Landing Page, Polish, Deploy (Days 12-14)                           │
+│                                                                              │
+│ Goal: Production-ready, deployed, portfolio-worthy.                          │
+│                                                                              │
+│ Tasks:                                                                       │
+│ 1. Build landing page: hero, features, demo section, tech stack              │
+│ 2. Add loading skeletons for all data-fetching pages                         │
+│ 3. Add error boundaries and error states                                     │
+│ 4. Mobile responsive pass (especially chat interface)                        │
+│ 5. Add react-markdown rendering for assistant messages                       │
+│ 6. Add toast notifications for all user actions                              │
+│ 7. SEO: metadata, OG tags, favicon                                           │
+│ 8. Performance: bundle size check, optimize images, loading.tsx transitions  │
+│ 9. Deploy to Vercel:                                                         │
+│   - Connect GitHub repo                                                      │
+│   - Set all env vars                                                         │
+│   - Test all flows on production URL                                         │
+│ 10. Write README.md: screenshot, live demo link, tech stack, architecture,   │
+│ setup instructions                                                           │
+│ 11. Record 60-second demo video/GIF for Upwork portfolio                     │
+│                                                                              │
+│ Testable outcome: Live URL works end-to-end. Landing page looks              │
+│ professional. All features work on mobile. README is portfolio-ready.        │
+│                                                                              │
+│ ---                                                                          │
+│ 11. Key Technical Decisions                                                  │
+│                                                                              │
+│ Why These Choices                                                            │
+│                                                                              │
+│ - No LangChain: The RAG pipeline is ~100 lines of custom code (chunker,      │
+│ embedder, retriever). LangChain would add a massive dependency for string    │
+│ interpolation and API calls. Writing from scratch shows deeper               │
+│ understanding.                                                               │
+│ - pgvector over Pinecone: Same DB as relational data. Zero config. Handles   │
+│ 100K+ vectors easily. Demo scale never needs Pinecone.                       │
+│ - SSE over WebSocket: Server-Sent Events via ReadableStream is simpler,      │
+│ works over HTTP/2, no extra infra. Chat streaming is one-directional (server │
+│  → client).                                                                  │
+│ - Jina over OpenAI embeddings: Free tier. 768 dims (vs 1536) = smaller       │
+│ storage, faster search. Asymmetric query/passage tasks improve retrieval.    │
+│ - Gemini as default: Free tier means Upwork evaluators can test the demo     │
+│ without costing you money.                                                   │
+│ - No global state library: Server Components + useState + URL state covers   │
+│ all needs. Zustand/Redux would be over-engineering.                          │
+│                                                                              │
+│ What's Intentionally Left Out                                                │
+│                                                                              │
+│ ┌─────────────────────┬───────────────────────────────────────────────────┐  │
+│ │       Feature       │                      Reason                       │  │
+│ ├─────────────────────┼───────────────────────────────────────────────────┤  │
+│ │ Stripe / real       │ Portfolio demo, not a real business. Free/pro     │  │
+│ │ payments            │ tiers show SaaS thinking.                         │  │
+│ ├─────────────────────┼───────────────────────────────────────────────────┤  │
+│ │ Real-time           │ Single-user per conversation. Supabase Realtime   │  │
+│ │ collaborative chat  │ would be cool but doesn't add portfolio value.    │  │
+│ ├─────────────────────┼───────────────────────────────────────────────────┤  │
+│ │ Job queue (BullMQ)  │ waitUntil() is sufficient at demo scale. Real     │  │
+│ │                     │ production would use a queue.                     │  │
+│ ├─────────────────────┼───────────────────────────────────────────────────┤  │
+│ │ Admin panel         │ Single-developer project.                         │  │
+│ ├─────────────────────┼───────────────────────────────────────────────────┤  │
+│ │ Caching (Redis)     │ Not needed at demo scale.                         │  │
+│ └─────────────────────┴───────────────────────────────────────────────────┘  │
+│                                                                              │
+│ Performance Notes                                                            │
+│                                                                              │
+│ - Embedding latency: Jina AI ~200-500ms per query. Batch embedding ~2-3s for │
+│  100 chunks.                                                                 │
+│ - Similarity search: pgvector ivfflat on few thousand chunks: <50ms.         │
+│ - First token latency: ~1-1.5s (embedding + search + LLM startup).           │
+│ - Vercel function timeout: 60s on free tier. Keep documents under ~50 pages. │
+│ - Target bundle size: Under 200KB gzipped first load (LLM SDKs are           │
+│ server-only).                                                                │
+╰──────────────────────────────────────────────────────────────────────────────╯
