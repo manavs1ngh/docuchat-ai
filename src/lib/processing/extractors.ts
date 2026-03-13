@@ -1,4 +1,4 @@
-import * as pdf from "pdf-parse";
+import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
@@ -18,11 +18,23 @@ export async function extractText(buffer: Buffer, fileType: string, fileName: st
 }
 
 async function extractPdf(buffer: Buffer): Promise<ExtractionResult> {
-  const data = await pdf(buffer);
-  if (!data.text || data.text.trim().length === 0) {
+  const parser = new PDFParse({ data: buffer });
+  await parser.load();
+  const info = await parser.getInfo();
+  const numPages = info?.numPages ?? 0;
+
+  const textParts: string[] = [];
+  for (let i = 1; i <= numPages; i++) {
+    const pageText = await parser.getPageText(i);
+    textParts.push(pageText);
+  }
+  parser.destroy();
+
+  const text = textParts.join("\n\n");
+  if (!text.trim()) {
     throw new Error("PDF contains no extractable text (may be encrypted or image-only)");
   }
-  return { text: data.text, pageCount: data.numpages };
+  return { text, pageCount: numPages };
 }
 
 async function extractDocx(buffer: Buffer): Promise<ExtractionResult> {
