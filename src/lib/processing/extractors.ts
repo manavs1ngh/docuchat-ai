@@ -18,23 +18,19 @@ export async function extractText(buffer: Buffer, fileType: string, fileName: st
 }
 
 async function extractPdf(buffer: Buffer): Promise<ExtractionResult> {
+  // pdf-parse v3 types mark methods as private but they are public at runtime
   const parser = new PDFParse({ data: buffer });
-  await parser.load();
-  const info = await parser.getInfo();
-  const numPages = info?.numPages ?? 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = parser as any;
+  const result = await p.getText();
+  const text: string = result.text ?? "";
+  const pageCount: number = result.total ?? 0;
+  p.destroy();
 
-  const textParts: string[] = [];
-  for (let i = 1; i <= numPages; i++) {
-    const pageText = await parser.getPageText(i);
-    textParts.push(pageText);
-  }
-  parser.destroy();
-
-  const text = textParts.join("\n\n");
   if (!text.trim()) {
     throw new Error("PDF contains no extractable text (may be encrypted or image-only)");
   }
-  return { text, pageCount: numPages };
+  return { text, pageCount };
 }
 
 async function extractDocx(buffer: Buffer): Promise<ExtractionResult> {
