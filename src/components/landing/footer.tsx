@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Github, Twitter, Linkedin } from "lucide-react";
+import { Globe, ExternalLink, MessageCircle } from "lucide-react";
 
 const footerLinks = {
   Product: [
@@ -22,9 +22,9 @@ const footerLinks = {
 } as const;
 
 const socialLinks = [
-  { icon: Twitter, href: "#", label: "Twitter" },
-  { icon: Github, href: "#", label: "GitHub" },
-  { icon: Linkedin, href: "#", label: "LinkedIn" },
+  { icon: MessageCircle, href: "#", label: "Twitter" },
+  { icon: Globe, href: "#", label: "GitHub" },
+  { icon: ExternalLink, href: "#", label: "LinkedIn" },
 ] as const;
 
 export function Footer() {

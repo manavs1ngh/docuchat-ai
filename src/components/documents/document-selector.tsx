@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FileText, FileType, FileCode, ImageIcon, Check } from "lucide-react";
-import { cn, formatDate, truncate } from "@/lib/utils";
+import { cn, truncate } from "@/lib/utils";
 import type { Document } from "@/types";
 
 const fileTypeIcons: Record<string, typeof FileText> = {

@@ -62,7 +62,7 @@ export function RecentConversations() {
         </div>
       ) : (
         <div className="border border-[#E8E8E8]">
-          {conversations.map((conv, i) => (
+          {conversations.map((conv) => (
             <Link
               key={conv.id}
               href={`/dashboard/chat/${conv.id}`}
