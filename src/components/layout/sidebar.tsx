@@ -14,6 +14,8 @@ import { createClient } from "@/lib/supabase/client";
 import { SidebarNavItem } from "@/components/layout/sidebar-nav-item";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
+import { useUsage } from "@/hooks/use-usage";
+import { cn } from "@/lib/utils";
 
 interface SidebarProps {
   onNavigate?: () => void;
@@ -30,14 +32,37 @@ const bottomNavItems = [
   { href: "/dashboard/settings", icon: Settings, label: "Settings" },
 ];
 
+function usageColor(used: number, limit: number) {
+  const pct = limit > 0 ? used / limit : 0;
+  if (pct >= 1) return "text-red-600 dark:text-red-400";
+  if (pct >= 0.8) return "text-yellow-600 dark:text-yellow-400";
+  return "";
+}
+
+function usageBarColor(used: number, limit: number) {
+  const pct = limit > 0 ? used / limit : 0;
+  if (pct >= 1) return "bg-red-500";
+  if (pct >= 0.8) return "bg-yellow-500";
+  return "bg-primary";
+}
+
 export function Sidebar({ onNavigate }: SidebarProps) {
   const router = useRouter();
+  const { usage, loading } = useUsage();
 
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
     router.push("/login");
   }
+
+  const msgUsed = usage?.messages.used ?? 0;
+  const msgLimit = usage?.messages.limit ?? 50;
+  const docUsed = usage?.documentsToday.used ?? 0;
+  const docLimit = usage?.documentsToday.limit ?? 5;
+
+  const msgPct = msgLimit > 0 ? Math.min(100, (msgUsed / msgLimit) * 100) : 0;
+  const docPct = docLimit > 0 ? Math.min(100, (docUsed / docLimit) * 100) : 0;
 
   return (
     <div className="flex h-full flex-col bg-card border-r">
@@ -65,22 +90,47 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       {/* Usage display */}
       <div className="px-4 py-3 border-t">
         <p className="text-xs font-medium text-muted-foreground mb-1">Usage</p>
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Messages</span>
-            <span className="font-medium">0 / 50</span>
+        {loading ? (
+          <div className="space-y-1">
+            <div className="h-3 rounded bg-muted animate-pulse" />
+            <div className="h-1.5 rounded-full bg-muted" />
+            <div className="h-3 rounded bg-muted animate-pulse" />
+            <div className="h-1.5 rounded-full bg-muted" />
           </div>
-          <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-            <div className="h-full w-0 rounded-full bg-primary transition-all" />
+        ) : (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Messages</span>
+              <span className={cn("font-medium", usageColor(msgUsed, msgLimit))}>
+                {msgUsed} / {msgLimit}
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all",
+                  usageBarColor(msgUsed, msgLimit)
+                )}
+                style={{ width: `${msgPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Docs today</span>
+              <span className={cn("font-medium", usageColor(docUsed, docLimit))}>
+                {docUsed} / {docLimit}
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all",
+                  usageBarColor(docUsed, docLimit)
+                )}
+                style={{ width: `${docPct}%` }}
+              />
+            </div>
           </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Docs today</span>
-            <span className="font-medium">0 / 5</span>
-          </div>
-          <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-            <div className="h-full w-0 rounded-full bg-primary transition-all" />
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Logout */}
