@@ -1,11 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { User, Sparkles, Shield } from "lucide-react";
-import { ProfileForm } from "@/components/settings/profile-form";
 import { ProviderSelect } from "@/components/settings/provider-select";
 import { ApiKeyForm } from "@/components/settings/api-key-form";
 
@@ -44,68 +39,50 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 max-w-2xl">
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-72" />
+      <div className="px-10 py-8">
+        <div className="flex flex-col gap-8 max-w-[560px]">
+          <div className="flex flex-col gap-2">
+            <div className="h-8 w-48 bg-[#FAFAFA] animate-pulse" />
+            <div className="h-4 w-72 bg-[#FAFAFA] animate-pulse" />
+          </div>
+          <div className="h-48 w-full bg-[#FAFAFA] animate-pulse" />
+          <div className="h-64 w-full bg-[#FAFAFA] animate-pulse" />
         </div>
-        <Skeleton className="h-48 w-full" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
   if (!data?.profile) {
     return (
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">Unable to load settings. Please try again.</p>
+      <div className="px-10 py-8">
+        <h1 className="font-heading text-[28px] font-medium text-[#0D0D0D] tracking-[-1px]">
+          Settings
+        </h1>
+        <p className="text-sm text-[#7A7A7A] mt-1">
+          Unable to load settings. Please try again.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account and preferences
-        </p>
-      </div>
+    <div className="px-10 py-8">
+      <div className="flex flex-col gap-8">
+        {/* Header */}
+        <div className="flex flex-col gap-1">
+          <h1 className="font-heading text-[28px] font-medium text-[#0D0D0D] tracking-[-1px]">
+            Settings
+          </h1>
+          <p className="text-sm text-[#7A7A7A]">
+            Manage your AI providers and API keys
+          </p>
+        </div>
 
-      {/* Profile Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <User className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Profile</CardTitle>
-          </div>
-          <CardDescription>Your personal information</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ProfileForm
-            email={data.profile.email}
-            fullName={data.profile.full_name ?? ""}
-            userId={data.profile.id}
-          />
-        </CardContent>
-      </Card>
-
-      <Separator />
-
-      {/* LLM Provider Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>LLM Provider</CardTitle>
-          </div>
-          <CardDescription>
-            Choose your default AI provider for conversations
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        {/* Default LLM Provider Section */}
+        <div className="flex flex-col gap-3 max-w-[560px]">
+          <h2 className="font-heading text-lg font-semibold text-[#0D0D0D]">
+            Default LLM Provider
+          </h2>
           <ProviderSelect
             currentProvider={data.profile.preferred_provider ?? "gemini"}
             onProviderChange={(provider) =>
@@ -119,29 +96,22 @@ export default function SettingsPage() {
               )
             }
           />
-        </CardContent>
-      </Card>
+        </div>
 
-      <Separator />
-
-      {/* API Keys Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>API Keys</CardTitle>
-          </div>
-          <CardDescription>
-            Manage your API keys for each provider. Keys are encrypted at rest.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        {/* API Keys Section */}
+        <div className="flex flex-col gap-3 max-w-[560px]">
+          <h2 className="font-heading text-lg font-semibold text-[#0D0D0D]">
+            API Keys
+          </h2>
+          <p className="text-sm text-[#7A7A7A] leading-relaxed">
+            Add your own API keys to unlock unlimited usage with each provider.
+          </p>
           <ApiKeyForm
             configuredProviders={data.configuredProviders}
             onUpdate={fetchSettings}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
