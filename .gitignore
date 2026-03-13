@@ -43,3 +43,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 firebase-debug.log
+
+# claude
+.claude
+
+# playwright screenshots
+app-*.png
+
+# analysis files
+2026-03-14-013956-*.txt
