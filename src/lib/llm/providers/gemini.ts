@@ -22,7 +22,7 @@ export class GeminiAdapter implements LLMProviderAdapter {
       },
     });
 
-    const result = await model.generateContentStream(contents);
+    const result = await model.generateContentStream({ contents });
 
     return new ReadableStream<string>({
       async start(controller) {
@@ -50,7 +50,7 @@ export class GeminiAdapter implements LLMProviderAdapter {
       },
     });
 
-    const result = await model.generateContent(contents);
+    const result = await model.generateContent({ contents });
     return result.response.text();
   }
 
