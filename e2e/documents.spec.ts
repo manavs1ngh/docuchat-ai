@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import path from "path";
 
 test.describe("Document Management", () => {
   test("documents page loads and shows upload zone", async ({ page }) => {
