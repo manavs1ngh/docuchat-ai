@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
+import { FileText } from "lucide-react";
 import { ChatInput } from "./chat-input";
 import { ChatWelcome } from "./chat-welcome";
 import { MessageList } from "./message-list";
@@ -13,18 +14,23 @@ interface ChatMessage {
   role: string;
   content: string;
   sources?: SourceChunk[] | null;
+  created_at?: string;
 }
 
 interface ChatInterfaceProps {
   conversationId?: string;
   initialDocumentIds?: string[];
   initialMessages?: Message[];
+  documentTitle?: string;
+  chunkCount?: number;
 }
 
 export function ChatInterface({
   conversationId: initialConversationId,
   initialDocumentIds = [],
   initialMessages = [],
+  documentTitle,
+  chunkCount,
 }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(
     initialMessages.map((m) => ({
@@ -32,6 +38,7 @@ export function ChatInterface({
       role: m.role,
       content: m.content,
       sources: m.sources,
+      created_at: m.created_at,
     }))
   );
   const [isStreaming, setIsStreaming] = useState(false);
@@ -39,6 +46,7 @@ export function ChatInterface({
     initialConversationId
   );
   const [provider, setProvider] = useState<string | null>(null);
+  const [model, setModel] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const handleSend = useCallback(
@@ -48,6 +56,7 @@ export function ChatInterface({
         id: `temp-user-${Date.now()}`,
         role: "user",
         content,
+        created_at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, userMsg]);
 
@@ -139,6 +148,17 @@ export function ChatInterface({
                   if (event.provider) {
                     setProvider(event.provider);
                   }
+                  if (event.model) {
+                    setModel(event.model);
+                  }
+                  // Set timestamp on completed assistant message
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantId
+                        ? { ...m, created_at: new Date().toISOString() }
+                        : m
+                    )
+                  );
                   break;
 
                 case "error":
@@ -169,20 +189,42 @@ export function ChatInterface({
     [conversationId, initialDocumentIds]
   );
 
+  const showHeader = documentTitle || provider;
+
   return (
     <div className="flex h-full flex-col">
-      {provider && (
-        <div className="flex items-center justify-end px-4 pt-2">
-          <ProviderBadge provider={provider} />
+      {/* Chat Header */}
+      {showHeader && (
+        <div className="flex items-center justify-between border-b border-[#E8E8E8] px-8 py-4">
+          <div className="flex items-center gap-2">
+            {documentTitle && (
+              <>
+                <FileText className="size-[18px] text-[#E42313]" />
+                <span className="font-heading text-base font-medium text-[#0D0D0D]">
+                  {documentTitle}
+                </span>
+                {chunkCount != null && (
+                  <span className="text-[13px] text-[#7A7A7A]">
+                    {chunkCount} chunks
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+          {provider && (
+            <ProviderBadge provider={provider} model={model ?? undefined} />
+          )}
         </div>
       )}
 
+      {/* Messages or Welcome */}
       {messages.length === 0 ? (
         <ChatWelcome onSend={handleSend} />
       ) : (
         <MessageList messages={messages} isStreaming={isStreaming} />
       )}
 
+      {/* Input Bar */}
       <ChatInput onSend={handleSend} isLoading={isStreaming} />
     </div>
   );

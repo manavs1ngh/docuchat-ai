@@ -1,12 +1,12 @@
 "use client";
 
-import { MessageSquare, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { MessageSquare } from "lucide-react";
 
 const suggestions = [
   "What is this document about?",
   "Summarize the key points",
   "What are the main conclusions?",
+  "List action items from this document",
 ];
 
 interface ChatWelcomeProps {
@@ -16,27 +16,24 @@ interface ChatWelcomeProps {
 export function ChatWelcome({ onSend }: ChatWelcomeProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
-      <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10">
-        <MessageSquare className="size-7 text-primary" />
-      </div>
+      <MessageSquare className="size-12 text-[#E42313]" />
       <div>
-        <h2 className="text-xl font-semibold">Start a conversation</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Ask questions about your uploaded documents
+        <h2 className="font-heading text-2xl font-medium text-[#0D0D0D]">
+          Start a conversation
+        </h2>
+        <p className="mt-2 text-sm text-[#7A7A7A]">
+          Ask questions about your documents
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         {suggestions.map((s) => (
-          <Button
+          <button
             key={s}
-            variant="outline"
-            size="sm"
             onClick={() => onSend(s)}
-            className="gap-1.5"
+            className="rounded-none border border-[#E8E8E8] px-4 py-2.5 text-[13px] text-[#0D0D0D] transition-colors hover:bg-[#FAFAFA]"
           >
-            <Sparkles className="size-3" />
             {s}
-          </Button>
+          </button>
         ))}
       </div>
     </div>
