@@ -6,7 +6,7 @@ import { MessageBubble } from "./message-bubble";
 import type { Message } from "@/types";
 
 interface MessageListProps {
-  messages: (Message | { role: string; content: string; sources?: any[] })[];
+  messages: (Message | { role: string; content: string; sources?: any[] | null })[];
   isStreaming: boolean;
 }
 
