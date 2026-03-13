@@ -1,12 +1,11 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
-
 export function ChatLoading() {
   return (
-    <div className="flex items-center gap-2 text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" />
-      <span className="text-sm animate-pulse">AI is thinking...</span>
+    <div className="flex items-center gap-1 py-1">
+      <span className="size-1.5 animate-bounce rounded-full bg-[#7A7A7A] [animation-delay:0ms]" />
+      <span className="size-1.5 animate-bounce rounded-full bg-[#7A7A7A] [animation-delay:150ms]" />
+      <span className="size-1.5 animate-bounce rounded-full bg-[#7A7A7A] [animation-delay:300ms]" />
     </div>
   );
 }

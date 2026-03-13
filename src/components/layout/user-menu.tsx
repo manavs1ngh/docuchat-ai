@@ -2,18 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Settings, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu";
 
 export function UserMenu() {
   const router = useRouter();
@@ -33,29 +23,28 @@ export function UserMenu() {
   }
 
   const initial = email ? email.charAt(0).toUpperCase() : "?";
+  const displayName = email?.split("@")[0] || "User";
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-        <Avatar size="default">
-          <AvatarFallback>{initial}</AvatarFallback>
-        </Avatar>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <p className="text-xs text-muted-foreground truncate">{email ?? "Loading..."}</p>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/dashboard/settings" />}>
-          <Settings className="size-4" />
-          Settings
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={handleLogout}>
-          <LogOut className="size-4" />
-          Log out
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex items-center justify-between w-full">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="size-8 shrink-0 bg-[#0D0D0D] flex items-center justify-center">
+          <span className="text-white text-xs font-medium">{initial}</span>
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-[#0D0D0D] truncate">
+            {displayName}
+          </p>
+          <p className="text-xs text-[#7A7A7A] truncate">{email ?? ""}</p>
+        </div>
+      </div>
+      <button
+        onClick={handleLogout}
+        className="shrink-0 p-1 text-[#7A7A7A] hover:text-[#0D0D0D] transition-colors"
+        aria-label="Log out"
+      >
+        <LogOut className="size-4" />
+      </button>
+    </div>
   );
 }

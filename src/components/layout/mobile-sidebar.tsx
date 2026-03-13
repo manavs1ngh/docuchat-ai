@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Menu } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -15,15 +14,13 @@ export function MobileSidebar() {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="md:hidden"
+      <button
+        className="md:hidden p-1 text-[#0D0D0D] hover:text-[#7A7A7A] transition-colors"
         onClick={() => setOpen(true)}
+        aria-label="Toggle menu"
       >
         <Menu className="size-5" />
-        <span className="sr-only">Toggle menu</span>
-      </Button>
+      </button>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-[280px] p-0" showCloseButton={false}>

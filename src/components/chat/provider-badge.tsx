@@ -1,37 +1,33 @@
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+"use client";
 
-const providerConfig: Record<string, { label: string; className: string }> = {
-  gemini: {
-    label: "Gemini",
-    className: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-  },
-  claude: {
-    label: "Claude",
-    className: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
-  },
-  openai: {
-    label: "OpenAI",
-    className: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  },
+import { Sparkles } from "lucide-react";
+
+const providerConfig: Record<string, { label: string; model: string }> = {
+  gemini: { label: "Gemini", model: "Pro 1.5" },
+  claude: { label: "Claude", model: "Sonnet 3.5" },
+  openai: { label: "OpenAI", model: "GPT-4o" },
 };
 
 interface ProviderBadgeProps {
   provider: string;
+  model?: string;
 }
 
-export function ProviderBadge({ provider }: ProviderBadgeProps) {
+export function ProviderBadge({ provider, model }: ProviderBadgeProps) {
   const config = providerConfig[provider] ?? {
     label: provider,
-    className: "bg-muted text-muted-foreground",
+    model: "unknown",
   };
 
+  const displayModel = model || config.model;
+
   return (
-    <Badge
-      variant="secondary"
-      className={cn("text-[10px] font-medium border-0", config.className)}
-    >
-      {config.label}
-    </Badge>
+    <div className="flex items-center gap-2 rounded-none border border-[#E8E8E8] px-3 py-1.5">
+      <Sparkles className="size-3.5 text-[#0D0D0D]" />
+      <span className="text-[13px] font-medium text-[#0D0D0D]">
+        {config.label}
+      </span>
+      <span className="text-[13px] text-[#7A7A7A]">{displayModel}</span>
+    </div>
   );
 }

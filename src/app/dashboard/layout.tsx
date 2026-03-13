@@ -17,15 +17,16 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex md:w-60 md:shrink-0">
+      {/* Desktop sidebar - 240px fixed */}
+      <aside className="hidden md:flex md:w-[240px] md:shrink-0">
         <Sidebar />
       </aside>
 
       {/* Main content area */}
       <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Mobile-only header with hamburger */}
         <Header />
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="flex-1 overflow-y-auto">
           {children}
         </main>
       </div>

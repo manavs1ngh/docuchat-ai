@@ -1,34 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 const providers = [
   {
     id: "gemini",
-    label: "Gemini",
-    className:
-      "bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-400 dark:border-green-700",
-    activeClassName:
-      "ring-2 ring-green-500 bg-green-200 dark:bg-green-900/50",
+    label: "Google Gemini",
+    model: "Gemini 2.0 Flash",
   },
   {
     id: "claude",
-    label: "Claude",
-    className:
-      "bg-orange-100 text-orange-700 border-orange-300 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-700",
-    activeClassName:
-      "ring-2 ring-orange-500 bg-orange-200 dark:bg-orange-900/50",
+    label: "Anthropic Claude",
+    model: "Requires API key",
   },
   {
     id: "openai",
     label: "OpenAI",
-    className:
-      "bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-700",
-    activeClassName: "ring-2 ring-blue-500 bg-blue-200 dark:bg-blue-900/50",
+    model: "Requires API key",
   },
 ];
 
@@ -68,32 +58,38 @@ export function ProviderSelect({
   }
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-col gap-2">
       {providers.map((p) => {
         const isActive = currentProvider === p.id;
         const isLoading = loading === p.id;
         return (
-          <Button
+          <button
             key={p.id}
-            variant="outline"
             disabled={isLoading}
             onClick={() => handleSelect(p.id)}
-            className={cn(
-              "relative h-auto px-4 py-3 font-medium border transition-all",
-              p.className,
-              isActive && p.activeClassName
-            )}
+            className={`flex items-center justify-between w-full border border-[#E8E8E8] px-5 py-4 text-left transition-colors hover:bg-[#FAFAFA] ${
+              isActive ? "border-l-2 border-l-[#E42313]" : ""
+            }`}
           >
-            {isLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
-            {p.label}
+            <div className="flex items-center gap-3">
+              {isLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin text-[#7A7A7A]" />
+              ) : (
+                <Sparkles className="h-5 w-5 text-[#7A7A7A]" />
+              )}
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-[#0D0D0D]">
+                  {p.label}
+                </span>
+                <span className="text-[13px] text-[#7A7A7A]">{p.model}</span>
+              </div>
+            </div>
             {isActive && (
-              <span className="ml-2 text-xs opacity-75">(active)</span>
+              <span className="font-heading text-[11px] font-medium bg-[#E42313] text-white px-2.5 py-1">
+                Active
+              </span>
             )}
-          </Button>
+          </button>
         );
       })}
     </div>

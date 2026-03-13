@@ -1,82 +1,124 @@
-import {
-  Upload,
-  MessageSquare,
-  Sparkles,
-  FileText,
-  BarChart3,
-  Shield,
-} from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Upload, Search, Sparkles, FileText } from "lucide-react";
+
+const steps = [
+  {
+    number: "01",
+    title: "Upload Documents",
+    description:
+      "Drag and drop your PDFs, Word documents, text files, or images. We handle the processing and indexing automatically.",
+  },
+  {
+    number: "02",
+    title: "Ask Questions",
+    description:
+      "Type natural language questions about your documents. Our AI understands context and finds relevant information instantly.",
+  },
+  {
+    number: "03",
+    title: "Get Cited Answers",
+    description:
+      "Receive accurate answers with direct citations to the source material, so you can always verify the information.",
+  },
+] as const;
 
 const features = [
   {
     icon: Upload,
     title: "Multi-Format Upload",
-    description: "Support for PDF, DOCX, TXT, and images with OCR",
+    description:
+      "Support for PDF, DOCX, TXT, and images with automatic OCR processing. Drag and drop or browse to upload.",
   },
   {
-    icon: MessageSquare,
-    title: "AI-Powered Q&A",
+    icon: Search,
+    title: "RAG-Powered Search",
     description:
-      "Ask questions and get accurate answers from your documents",
+      "Advanced retrieval-augmented generation finds the most relevant passages across all your documents.",
   },
   {
     icon: Sparkles,
     title: "Multiple LLM Providers",
-    description: "Choose between Gemini, Claude, or OpenAI",
+    description:
+      "Choose between Gemini, Claude, or OpenAI models. Switch providers anytime based on your needs.",
   },
   {
     icon: FileText,
     title: "Source Citations",
     description:
-      "Every answer includes references to the original document",
-  },
-  {
-    icon: BarChart3,
-    title: "Usage Tracking",
-    description: "Monitor your usage with built-in analytics",
-  },
-  {
-    icon: Shield,
-    title: "Secure Storage",
-    description: "Your documents are encrypted and private",
+      "Every answer includes precise references to the original document pages and sections.",
   },
 ] as const;
 
 export function FeaturesSection() {
   return (
-    <section className="px-6 py-24 sm:py-28">
-      <div className="mx-auto max-w-6xl">
-        <div className="text-center">
-          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Everything You Need
+    <>
+      {/* How It Works */}
+      <section className="flex flex-col items-center gap-12 px-8 py-20 lg:px-[120px]">
+        <div className="flex flex-col items-center gap-4">
+          <span className="font-heading text-xs font-medium uppercase tracking-[2px] text-dc-red">
+            How It Works
+          </span>
+          <h2 className="text-center font-heading text-3xl font-medium tracking-tight text-dc-text md:text-[40px] md:tracking-[-1px]">
+            Three steps to smarter documents
           </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            Powerful features to make document interaction effortless
+          <p className="text-center text-base text-dc-text-secondary">
+            From upload to insight in under a minute
           </p>
         </div>
 
-        <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((feature) => (
-            <Card
-              key={feature.title}
-              className="transition-shadow hover:shadow-md"
+        <div className="grid w-full max-w-[960px] grid-cols-1 gap-6 md:grid-cols-3">
+          {steps.map((step) => (
+            <div
+              key={step.number}
+              className="flex flex-col gap-4 border border-dc-border p-7"
             >
-              <CardContent className="pt-2">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
-                  <feature.icon className="size-5 text-primary" />
-                </div>
-                <h3 className="mt-4 text-base font-semibold text-foreground">
-                  {feature.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {feature.description}
-                </p>
-              </CardContent>
-            </Card>
+              <span className="font-heading text-4xl font-semibold text-dc-red">
+                {step.number}
+              </span>
+              <h3 className="font-heading text-lg font-semibold text-dc-text">
+                {step.title}
+              </h3>
+              <p className="text-sm leading-[1.5] text-dc-text-secondary">
+                {step.description}
+              </p>
+            </div>
           ))}
         </div>
-      </div>
-    </section>
+      </section>
+
+      {/* Core Features (dark section) */}
+      <section
+        id="features"
+        className="flex flex-col items-center gap-12 bg-dc-dark px-8 py-20 lg:px-[120px]"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <span className="font-heading text-xs font-medium uppercase tracking-[2px] text-dc-red">
+            Features
+          </span>
+          <h2 className="text-center font-heading text-3xl font-medium tracking-tight text-white md:text-[40px] md:tracking-[-1px]">
+            Everything you need to work smarter
+          </h2>
+          <p className="text-center text-base text-dc-text-secondary">
+            Powerful document intelligence with a beautifully simple interface
+          </p>
+        </div>
+
+        <div className="grid w-full max-w-[960px] grid-cols-1 gap-6 md:grid-cols-2">
+          {features.map((feature) => (
+            <div
+              key={feature.title}
+              className="flex flex-col gap-4 border border-dc-dark-border p-7"
+            >
+              <feature.icon className="h-7 w-7 text-dc-red" />
+              <h3 className="font-heading text-lg font-semibold text-white">
+                {feature.title}
+              </h3>
+              <p className="text-sm leading-[1.5] text-dc-text-secondary">
+                {feature.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }

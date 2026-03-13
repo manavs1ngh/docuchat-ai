@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 
 export default function MarketingLayout({
   children,
@@ -8,20 +7,56 @@ export default function MarketingLayout({
 }) {
   return (
     <div className="flex min-h-screen flex-col">
-      {/* Navbar */}
-      <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="text-lg font-bold text-foreground">
-            DocuChat AI
+      {/* Header */}
+      <header className="sticky top-0 z-50 border-b border-dc-border bg-white">
+        <nav className="flex h-auto items-center justify-between px-12 py-4">
+          {/* Left: Logo */}
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="h-7 w-7 bg-dc-red" />
+            <span className="font-heading text-lg font-semibold text-dc-text">
+              DocuChat
+            </span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <Link href="/login">
-              <Button variant="ghost" size="sm">Login</Button>
-            </Link>
-            <Link href="/signup">
-              <Button size="sm">Get Started</Button>
-            </Link>
+          {/* Right: Nav + Auth */}
+          <div className="flex items-center gap-8">
+            {/* Nav Links */}
+            <div className="hidden items-center gap-8 md:flex">
+              <a
+                href="#features"
+                className="text-sm text-dc-text-secondary transition-colors hover:text-dc-text"
+              >
+                Features
+              </a>
+              <a
+                href="#pricing"
+                className="text-sm text-dc-text-secondary transition-colors hover:text-dc-text"
+              >
+                Pricing
+              </a>
+              <Link
+                href="/about"
+                className="text-sm text-dc-text-secondary transition-colors hover:text-dc-text"
+              >
+                About
+              </Link>
+            </div>
+
+            {/* Auth */}
+            <div className="flex items-center gap-4">
+              <Link
+                href="/login"
+                className="font-heading text-[13px] font-medium text-dc-text transition-colors hover:text-dc-text-secondary"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="bg-dc-red px-5 py-2.5 font-heading text-[13px] font-medium text-white transition-colors hover:bg-dc-red-hover"
+              >
+                Get Started
+              </Link>
+            </div>
           </div>
         </nav>
       </header>

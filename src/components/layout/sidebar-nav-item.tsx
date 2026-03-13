@@ -9,10 +9,17 @@ interface SidebarNavItemProps {
   href: string;
   icon: LucideIcon;
   label: string;
+  activeClassName?: string;
   onClick?: () => void;
 }
 
-export function SidebarNavItem({ href, icon: Icon, label, onClick }: SidebarNavItemProps) {
+export function SidebarNavItem({
+  href,
+  icon: Icon,
+  label,
+  activeClassName,
+  onClick,
+}: SidebarNavItemProps) {
   const pathname = usePathname();
   const isActive = pathname === href;
 
@@ -21,13 +28,13 @@ export function SidebarNavItem({ href, icon: Icon, label, onClick }: SidebarNavI
       href={href}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+        "flex items-center gap-2 px-3 py-2.5 text-sm transition-colors w-full",
         isActive
-          ? "bg-primary/10 font-semibold text-primary"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          ? cn("font-medium text-[#0D0D0D]", activeClassName || "bg-[#F0F0F0]")
+          : "text-[#7A7A7A] hover:bg-[#F0F0F0] hover:text-[#0D0D0D]"
       )}
     >
-      <Icon className="size-4 shrink-0" />
+      <Icon className="size-[18px] shrink-0" />
       <span>{label}</span>
     </Link>
   );

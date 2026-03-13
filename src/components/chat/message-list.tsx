@@ -1,12 +1,14 @@
 "use client";
 
 import { useRef, useEffect } from "react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageBubble } from "./message-bubble";
 import type { Message } from "@/types";
 
 interface MessageListProps {
-  messages: (Message | { role: string; content: string; sources?: any[] | null })[];
+  messages: (
+    | Message
+    | { role: string; content: string; sources?: any[] | null; created_at?: string }
+  )[];
   isStreaming: boolean;
 }
 
@@ -18,8 +20,8 @@ export function MessageList({ messages, isStreaming }: MessageListProps) {
   }, [messages, isStreaming]);
 
   return (
-    <ScrollArea className="flex-1 overflow-y-auto">
-      <div className="flex flex-col gap-4 p-4">
+    <div className="flex-1 overflow-y-auto">
+      <div className="flex flex-col gap-6 p-8">
         {messages.map((message, index) => {
           const isLast = index === messages.length - 1;
           return (
@@ -32,6 +34,6 @@ export function MessageList({ messages, isStreaming }: MessageListProps) {
         })}
         <div ref={bottomRef} />
       </div>
-    </ScrollArea>
+    </div>
   );
 }
