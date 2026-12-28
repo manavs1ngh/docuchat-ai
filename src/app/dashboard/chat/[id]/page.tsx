@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { ChatInterface } from "@/components/chat/chat-interface";
 import type { Conversation, Message } from "@/types";
 
 export default function ChatPage() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,24 +59,20 @@ export default function ChatPage() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4">
         <p className="text-sm text-[#7A7A7A]">{error || "Not found"}</p>
-        <button
-          onClick={() => router.push("/dashboard/chat")}
-          className="text-sm text-[#E42313] hover:underline"
-        >
+        <Link href="/dashboard/chat" className="text-sm text-[#E42313] hover:underline">
           Start a new chat
-        </button>
+        </Link>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <ChatInterface
-        conversationId={conversation.id}
-        initialDocumentIds={conversation.document_ids}
-        initialMessages={messages}
-        documentTitle={conversation.title}
-      />
-    </div>
+    <ChatInterface
+      conversationId={conversation.id}
+      initialDocumentIds={conversation.document_ids}
+      initialMessages={messages}
+      initialProvider={conversation.provider}
+      title={conversation.title}
+    />
   );
 }

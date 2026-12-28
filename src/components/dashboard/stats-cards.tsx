@@ -2,6 +2,7 @@
 
 import { TrendingUp } from "lucide-react";
 import { useUsage } from "@/hooks/use-usage";
+import { MODELS } from "@/lib/llm/models";
 
 export function StatsCards() {
   const { usage, loading } = useUsage();
@@ -28,7 +29,7 @@ export function StatsCards() {
     {
       label: "TOTAL DOCUMENTS",
       value: String(totalDocs),
-      sub: totalDocs > 0 ? `${totalDocs} indexed` : null,
+      sub: totalDocs > 0 ? `${usage.totalDocuments.limit - totalDocs} more allowed` : null,
       positive: totalDocs > 0,
     },
     {
@@ -39,8 +40,8 @@ export function StatsCards() {
     },
     {
       label: "ACTIVE PROVIDER",
-      value: "Gemini",
-      sub: "Default provider",
+      value: MODELS[usage.provider].name,
+      sub: MODELS[usage.provider].label,
       positive: true,
     },
   ];

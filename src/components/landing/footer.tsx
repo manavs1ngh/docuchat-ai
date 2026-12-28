@@ -1,39 +1,21 @@
 import Link from "next/link";
-import { Globe, ExternalLink, MessageCircle } from "lucide-react";
 
-const footerLinks = {
-  Product: [
-    { label: "Features", href: "#features" },
-    { label: "Pricing", href: "#pricing" },
-    { label: "Documentation", href: "#" },
-    { label: "API", href: "#" },
-  ],
-  Company: [
-    { label: "About", href: "/about" },
-    { label: "Blog", href: "#" },
-    { label: "Careers", href: "#" },
-    { label: "Contact", href: "#" },
-  ],
-  Legal: [
-    { label: "Privacy", href: "#" },
-    { label: "Terms", href: "#" },
-    { label: "Cookie Policy", href: "#" },
-  ],
-} as const;
+export const CONTACT_EMAIL = "hello@manavsingh.in";
 
-const socialLinks = [
-  { icon: MessageCircle, href: "#", label: "Twitter" },
-  { icon: Globe, href: "#", label: "GitHub" },
-  { icon: ExternalLink, href: "#", label: "LinkedIn" },
-] as const;
+const links = [
+  { label: "Features", href: "/#features" },
+  { label: "Pricing", href: "/#pricing" },
+  { label: "About", href: "/about" },
+  { label: "Privacy", href: "/privacy" },
+  { label: "Source code", href: "https://github.com/manavs1ngh/docuchat-ai" },
+  { label: "Contact", href: `mailto:${CONTACT_EMAIL}` },
+];
 
 export function Footer() {
   return (
     <footer className="bg-dc-dark px-8 py-12 lg:px-[120px]">
-      <div className="mx-auto flex max-w-[960px] flex-col gap-12">
-        {/* Top: Brand + Link Columns */}
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr] md:gap-16">
-          {/* Brand */}
+      <div className="mx-auto flex max-w-[960px] flex-col gap-10">
+        <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-2.5">
               <div className="h-5 w-5 bg-dc-red" />
@@ -41,64 +23,27 @@ export function Footer() {
                 DocuChat
               </span>
             </div>
-            <p className="max-w-[240px] text-sm leading-relaxed text-dc-text-secondary">
-              Chat with your documents using AI-powered RAG technology. Upload,
-              ask, and get cited answers instantly.
+            <p className="max-w-[280px] text-sm leading-relaxed text-dc-text-muted">
+              Ask questions about your documents and see where every answer
+              comes from.
             </p>
-            <div className="flex items-center gap-3">
-              {socialLinks.map((social) => (
-                <a
-                  key={social.label}
-                  href={social.href}
-                  aria-label={social.label}
-                  className="text-dc-text-secondary transition-colors hover:text-white"
+          </div>
+          <ul className="flex flex-wrap gap-x-8 gap-y-3 md:max-w-[360px] md:justify-end">
+            {links.map((link) => (
+              <li key={link.label}>
+                <Link
+                  href={link.href}
+                  className="text-sm text-dc-text-muted transition-colors hover:text-white"
                 >
-                  <social.icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {/* Link Columns */}
-          {Object.entries(footerLinks).map(([category, links]) => (
-            <div key={category}>
-              <h3 className="font-heading text-xs font-semibold uppercase tracking-[1.5px] text-dc-text-muted">
-                {category}
-              </h3>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {links.map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-dc-text-secondary transition-colors hover:text-white"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom Bar */}
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-dc-dark-border pt-8 md:flex-row">
-          <p className="text-sm text-dc-text-secondary">
-            &copy; {new Date().getFullYear()} DocuChat. All rights reserved.
-          </p>
-          <div className="flex items-center gap-3">
-            {socialLinks.map((social) => (
-              <a
-                key={social.label}
-                href={social.href}
-                aria-label={social.label}
-                className="text-dc-text-secondary transition-colors hover:text-white"
-              >
-                <social.icon className="h-4 w-4" />
-              </a>
+                  {link.label}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
+        <p className="border-t border-dc-dark-border pt-8 text-sm text-dc-text-muted">
+          &copy; {new Date().getFullYear()} DocuChat
+        </p>
       </div>
     </footer>
   );

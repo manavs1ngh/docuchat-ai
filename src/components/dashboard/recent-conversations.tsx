@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageSquare, Clock } from "lucide-react";
+import { LoadError } from "@/components/ui/load-error";
+import { useList } from "@/hooks/use-list";
 import { formatDate } from "@/lib/utils";
 import type { Conversation } from "@/types";
 
@@ -11,23 +12,10 @@ interface ConversationWithCount extends Conversation {
 }
 
 export function RecentConversations() {
-  const [conversations, setConversations] = useState<ConversationWithCount[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch("/api/conversations?limit=5");
-        if (res.ok) {
-          const data = await res.json();
-          setConversations(Array.isArray(data) ? data : data.conversations ?? []);
-        }
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, []);
+  const { items: conversations, failed, reload } = useList<ConversationWithCount>(
+    "/api/conversations?limit=5",
+    "conversations"
+  );
 
   return (
     <div>
@@ -37,7 +25,7 @@ export function RecentConversations() {
           Recent Conversations
         </h2>
         <Link
-          href="/dashboard/chat"
+          href="/dashboard/conversations"
           className="text-[13px] text-[#E42313] hover:underline"
         >
           View all
@@ -45,7 +33,9 @@ export function RecentConversations() {
       </div>
 
       {/* Content */}
-      {loading ? (
+      {failed && !conversations ? (
+        <LoadError what="conversations" onRetry={reload} />
+      ) : !conversations ? (
         <div className="border border-[#E8E8E8]">
           {Array.from({ length: 3 }).map((_, i) => (
             <div

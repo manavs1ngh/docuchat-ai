@@ -3,18 +3,10 @@
 import { useCallback, useRef, useState } from "react";
 import { Upload, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getFileError } from "@/lib/processing/validation";
 import { LIMITS } from "@/types";
 import { toast } from "sonner";
 import { DocumentUploadProgress } from "./document-upload-progress";
-
-const ACCEPTED_TYPES = [
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "text/plain",
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-];
 
 const ACCEPTED_EXTENSIONS = ".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp";
 
@@ -28,20 +20,10 @@ export function DocumentUpload({ onUploadComplete }: DocumentUploadProps) {
   const [uploadedDocId, setUploadedDocId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function validateFile(file: File): string | null {
-    if (!ACCEPTED_TYPES.includes(file.type)) {
-      return `"${file.name}" is not a supported file type. Accepted: PDF, DOCX, TXT, PNG, JPG, WEBP.`;
-    }
-    if (file.size > LIMITS.free.max_file_size) {
-      return `"${file.name}" exceeds the 10 MB size limit.`;
-    }
-    return null;
-  }
-
   async function uploadFile(file: File) {
-    const validationError = validateFile(file);
-    if (validationError) {
-      toast.error(validationError);
+    const fileError = getFileError(file);
+    if (fileError) {
+      toast.error(fileError);
       return;
     }
 
@@ -63,7 +45,7 @@ export function DocumentUpload({ onUploadComplete }: DocumentUploadProps) {
       }
 
       const data = await res.json();
-      setUploadedDocId(data.id);
+      setUploadedDocId(data.document.id);
       onUploadComplete();
     } catch (err) {
       toast.error(
@@ -122,26 +104,26 @@ export function DocumentUpload({ onUploadComplete }: DocumentUploadProps) {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors",
+          "flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed px-6 py-10 text-center transition-colors",
           isDragging
-            ? "border-primary bg-primary/5"
-            : "border-muted-foreground/25 hover:border-muted-foreground/50 hover:bg-muted/30",
+            ? "border-dc-red bg-dc-red/5"
+            : "border-dc-border hover:border-dc-text-secondary hover:bg-dc-surface",
           isUploading && "pointer-events-none opacity-60"
         )}
       >
         {isUploading ? (
-          <Loader2 className="size-8 animate-spin text-muted-foreground" />
+          <Loader2 className="size-8 animate-spin text-dc-text-secondary" />
         ) : (
-          <Upload className="size-8 text-muted-foreground" />
+          <Upload className="size-8 text-dc-text-secondary" />
         )}
         <div>
-          <p className="text-sm font-medium">
+          <p className="text-sm font-medium text-dc-text">
             {isUploading
               ? "Uploading..."
               : "Drag & drop a file here, or click to browse"}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            PDF, DOCX, TXT, PNG, JPG, WEBP &mdash; up to 10 MB
+          <p className="mt-1 text-xs text-dc-text-secondary">
+            PDF, DOCX, TXT, PNG, JPG, WEBP &mdash; up to {LIMITS.free.max_file_size_mb} MB
           </p>
         </div>
         <input
@@ -155,7 +137,7 @@ export function DocumentUpload({ onUploadComplete }: DocumentUploadProps) {
       </div>
 
       {uploadedDocId && (
-        <DocumentUploadProgress documentId={uploadedDocId} />
+        <DocumentUploadProgress key={uploadedDocId} documentId={uploadedDocId} />
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { getSharedProviders } from "@/lib/llm/provider-factory";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -27,5 +28,6 @@ export async function GET() {
   return NextResponse.json({
     profile,
     configuredProviders,
+    sharedProviders: getSharedProviders(),
   });
 }

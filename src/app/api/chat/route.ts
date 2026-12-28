@@ -1,178 +1,114 @@
-import { createClient } from "@/lib/supabase/server";
-import { createLLMProvider, getApiKeyForProvider } from "@/lib/llm/provider-factory";
-import { embedQuery } from "@/lib/embeddings/jina";
-import { buildRAGPrompt } from "@/lib/rag/prompt-builder";
-import { LIMITS } from "@/types";
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { UserFacingError } from "@/lib/errors";
+import { describeLLMError } from "@/lib/llm/errors";
+import { MODELS } from "@/lib/llm/models";
+import { createLLMProvider, getApiKeyForProvider } from "@/lib/llm/provider-factory";
+import type { LLMMessage, LLMProvider } from "@/lib/llm/types";
+import { buildPrompt, getCitedSources } from "@/lib/rag/prompt-builder";
+import { searchDocuments } from "@/lib/rag/search";
+import { createClient } from "@/lib/supabase/server";
+import { returnAllowance, takeAllowance } from "@/lib/usage/allowance";
+import { LIMITS, type SourceChunk } from "@/types";
+
+export const maxDuration = 300;
+
+const HISTORY_LENGTH = 10;
+const MAX_QUESTION_LENGTH = 4000;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { conversation_id, message, document_ids } = await request.json();
-  if (!message?.trim()) return NextResponse.json({ error: "Message required" }, { status: 400 });
-
-  // Check usage limits
-  const { data: usage } = await supabase
-    .from("usage_tracking")
-    .select("messages_count")
-    .eq("user_id", user.id)
-    .eq("date", new Date().toISOString().split("T")[0])
-    .single();
-
-  if ((usage?.messages_count ?? 0) >= LIMITS.free.messages_per_day) {
-    return NextResponse.json({ error: "Daily message limit reached" }, { status: 429 });
+  const body = await request.json();
+  const question = typeof body.message === "string" ? body.message.trim() : "";
+  if (!question) return NextResponse.json({ error: "Type a question first." }, { status: 400 });
+  if (question.length > MAX_QUESTION_LENGTH) {
+    return NextResponse.json(
+      { error: `Questions can be up to ${MAX_QUESTION_LENGTH} characters long.` },
+      { status: 400 }
+    );
   }
 
-  // Get or create conversation
-  let convId = conversation_id;
-  if (!convId) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("preferred_provider")
-      .eq("id", user.id)
-      .single();
+  const conversationId: string | undefined = body.conversation_id;
+  let documentIds: string[] = body.document_ids ?? [];
+  let history: LLMMessage[] = [];
 
-    const provider = profile?.preferred_provider ?? "gemini";
-    const { data: conv, error } = await supabase
+  if (conversationId) {
+    const { data: conversation } = await supabase
       .from("conversations")
-      .insert({
-        user_id: user.id,
-        document_ids: document_ids ?? [],
-        provider,
-        title: message.slice(0, 100),
-      })
-      .select()
-      .single();
-    if (error || !conv) return NextResponse.json({ error: "Failed to create conversation" }, { status: 500 });
-    convId = conv.id;
+      .select("document_ids")
+      .eq("id", conversationId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!conversation) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+    documentIds = conversation.document_ids;
+
+    const { data: latestMessages } = await supabase
+      .from("messages")
+      .select("role, content")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_LENGTH);
+    history = (latestMessages ?? []).reverse();
   }
 
-  // Save user message
-  await supabase.from("messages").insert({
-    conversation_id: convId,
-    user_id: user.id,
-    role: "user",
-    content: message,
-  });
-
-  // Get conversation details
-  const { data: conversation } = await supabase
-    .from("conversations")
-    .select("document_ids, provider, model")
-    .eq("id", convId)
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("preferred_provider")
+    .eq("id", user.id)
     .single();
+  const provider: LLMProvider = profile?.preferred_provider ?? "gemini";
 
-  const docIds = document_ids ?? conversation?.document_ids ?? [];
-  const provider = conversation?.provider ?? "gemini";
-
-  // RAG: embed query → similarity search
-  const queryEmbedding = await embedQuery(message);
-  const { data: chunks } = await supabase.rpc("match_document_chunks", {
-    query_embedding: JSON.stringify(queryEmbedding),
-    match_count: 5,
-    filter_document_ids: docIds.length > 0 ? docIds : null,
-  });
-
-  // Get document titles for sources
-  const docTitleMap: Record<string, string> = {};
-  if (chunks?.length) {
-    const uniqueDocIds = [...new Set(chunks.map((c: any) => c.document_id))];
-    const { data: docs } = await supabase
-      .from("documents")
-      .select("id, title")
-      .in("id", uniqueDocIds);
-    docs?.forEach((d: any) => { docTitleMap[d.id] = d.title; });
+  if (!(await takeAllowance(user.id, "messages_count"))) {
+    return NextResponse.json(
+      { error: `You have reached today's limit of ${LIMITS.free.messages_per_day} questions. It resets at midnight UTC.` },
+      { status: 429 }
+    );
   }
 
-  // Build sources array
-  const sources = (chunks ?? []).map((c: any) => ({
-    chunk_id: c.id,
-    document_id: c.document_id,
-    document_title: docTitleMap[c.document_id] ?? "Unknown",
-    content_preview: c.content.slice(0, 200),
-    similarity_score: c.similarity,
-  }));
-
-  // Get conversation history
-  const { data: historyMessages } = await supabase
-    .from("messages")
-    .select("role, content")
-    .eq("conversation_id", convId)
-    .order("created_at", { ascending: true })
-    .limit(10);
-
-  // Build RAG prompt
-  const llmMessages = buildRAGPrompt({
-    chunks: (chunks ?? []).map((c: any) => ({
-      content: c.content,
-      document_title: docTitleMap[c.document_id] ?? "Unknown",
-      chunk_index: c.chunk_index,
-      similarity: c.similarity,
-    })),
-    conversationHistory: (historyMessages ?? []).slice(0, -1).map((m: any) => ({
-      role: m.role as "user" | "assistant",
-      content: m.content,
-    })),
-    userQuestion: message,
-  });
-
-  // Get API key and create provider
-  const apiKey = await getApiKeyForProvider(user.id, provider as any, supabase);
-  const llm = createLLMProvider(provider as any, apiKey);
-
-  // Stream response via SSE
+  const askedAt = new Date().toISOString();
   const encoder = new TextEncoder();
-  let fullResponse = "";
+  let connected = true;
 
   const stream = new ReadableStream({
     async start(controller) {
+      const send = (event: Record<string, unknown>) => {
+        if (connected) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      };
+      let answer = "";
+
       try {
-        // Send sources first
-        controller.enqueue(encoder.encode(
-          `data: ${JSON.stringify({ type: "sources", sources })}\n\n`
-        ));
+        const apiKey = await getApiKeyForProvider(user.id, provider, supabase);
+        const sources = await searchDocuments(question, documentIds, supabase);
 
-        const llmStream = await llm.streamChat({
-          messages: llmMessages,
-          temperature: 0.3,
-          maxTokens: 2048,
-        });
-
-        const reader = llmStream.getReader();
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          fullResponse += value;
-          controller.enqueue(encoder.encode(
-            `data: ${JSON.stringify({ type: "chunk", content: value })}\n\n`
-          ));
+        const llm = createLLMProvider(provider, apiKey);
+        for await (const text of llm.streamChat(buildPrompt(question, sources, history))) {
+          if (!text) continue;
+          answer += text;
+          send({ type: "chunk", content: text });
         }
+        if (!answer.trim()) throw new UserFacingError("The AI sent back an empty answer. Please try again.");
 
-        // Save assistant message
-        const { data: savedMsg } = await supabase.from("messages").insert({
-          conversation_id: convId,
-          user_id: user.id,
-          role: "assistant",
-          content: fullResponse,
-          sources,
-          provider,
-        }).select("id").single();
+        const citedSources = getCitedSources(answer, sources);
+        send({ type: "sources", sources: citedSources });
 
-        // Increment usage
-        await supabase.rpc("increment_usage", { p_user_id: user.id, p_field: "messages_count" });
-
-        controller.enqueue(encoder.encode(
-          `data: ${JSON.stringify({ type: "done", message_id: savedMsg?.id, conversation_id: convId })}\n\n`
-        ));
-        controller.close();
+        const savedId = await saveExchange(
+          { userId: user.id, conversationId, documentIds, provider, question, askedAt, answer, sources: citedSources },
+          supabase
+        );
+        send({ type: "done", conversation_id: savedId, provider });
       } catch (error) {
-        controller.enqueue(encoder.encode(
-          `data: ${JSON.stringify({ type: "error", error: "Stream failed" })}\n\n`
-        ));
-        controller.close();
+        console.error("Chat request failed", error);
+        send({ type: "error", error: describeLLMError(error, provider) });
+        if (!answer.trim()) await returnAllowance(user.id, "messages_count");
       }
+
+      if (connected) controller.close();
+    },
+    cancel() {
+      connected = false;
     },
   });
 
@@ -183,4 +119,49 @@ export async function POST(request: Request) {
       Connection: "keep-alive",
     },
   });
+}
+
+interface Exchange {
+  userId: string;
+  conversationId?: string;
+  documentIds: string[];
+  provider: LLMProvider;
+  question: string;
+  askedAt: string;
+  answer: string;
+  sources: SourceChunk[];
+}
+
+async function saveExchange(exchange: Exchange, supabase: SupabaseClient): Promise<string> {
+  const { userId, conversationId, documentIds, provider, question, askedAt, answer, sources } = exchange;
+  const model = MODELS[provider].id;
+  const answeredAt = new Date().toISOString();
+
+  const conversation = conversationId
+    ? await supabase
+        .from("conversations")
+        .update({ provider, model, updated_at: answeredAt })
+        .eq("id", conversationId)
+        .select("id")
+        .single()
+    : await supabase
+        .from("conversations")
+        .insert({ user_id: userId, document_ids: documentIds, provider, model, title: question.slice(0, 100).toWellFormed() })
+        .select("id")
+        .single();
+
+  const id = conversation.data?.id;
+  const message = { conversation_id: id, user_id: userId };
+  const { error } = conversation.error
+    ? conversation
+    : await supabase.from("messages").insert([
+        { ...message, role: "user", content: question, sources: null, provider: null, created_at: askedAt },
+        { ...message, role: "assistant", content: answer, sources, provider, created_at: answeredAt },
+      ]);
+
+  if (error) {
+    console.error("Could not save the conversation", error);
+    throw new UserFacingError("This answer could not be saved to your conversation history.");
+  }
+  return id;
 }

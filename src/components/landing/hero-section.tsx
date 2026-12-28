@@ -8,6 +8,7 @@ import {
   Settings,
   Send,
 } from "lucide-react";
+import { MODELS } from "@/lib/llm/models";
 
 export function HeroSection() {
   return (
@@ -35,7 +36,7 @@ export function HeroSection() {
           </p>
 
           {/* CTA Row */}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
             <Link
               href="/signup"
               className="flex items-center gap-2 bg-dc-red px-7 py-3.5 font-heading text-[15px] font-medium text-white transition-colors hover:bg-dc-red-hover"
@@ -47,12 +48,12 @@ export function HeroSection() {
               href="#demo"
               className="border border-dc-border px-7 py-3.5 font-heading text-[15px] font-medium text-dc-text transition-colors hover:bg-dc-surface"
             >
-              View Demo
+              See an Example
             </a>
           </div>
 
           {/* Demo Chat UI */}
-          <div className="w-full max-w-[960px] border border-dc-border shadow-lg">
+          <div id="demo" className="w-full max-w-[960px] scroll-mt-24 border border-dc-border shadow-lg">
             {/* macOS Window Chrome */}
             <div className="flex items-center gap-2 border-b border-dc-border bg-dc-surface px-4 py-3">
               <div className="h-3 w-3 rounded-full bg-[#FF5F56]" />
@@ -64,7 +65,7 @@ export function HeroSection() {
             </div>
 
             {/* App Body */}
-            <div className="flex h-[480px] md:h-[540px]">
+            <div className="flex md:h-[540px]">
               {/* Left Sidebar */}
               <div className="hidden w-[200px] shrink-0 border-r border-dc-border bg-dc-surface p-4 md:block">
                 {/* Sidebar Logo */}
@@ -106,7 +107,7 @@ export function HeroSection() {
                   </span>
                   <span className="ml-auto flex items-center gap-1.5 bg-green-50 px-2.5 py-1 text-xs font-medium text-green-600">
                     <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                    Gemini 2.0 Flash
+                    {MODELS.gemini.label}
                   </span>
                 </div>
 
@@ -129,19 +130,19 @@ export function HeroSection() {
                       </p>
                       <ol className="list-inside list-decimal space-y-1.5 text-dc-text-secondary">
                         <li>
-                          Total revenue reached $4.2M, up 23% year-over-year
+                          Total revenue reached $4.2M, up 23% year-over-year [1]
                         </li>
                         <li>
-                          Recurring revenue grew to 78% of total revenue
+                          Recurring revenue grew to 78% of total revenue [1]
                         </li>
                         <li>
-                          Customer acquisition cost decreased by 15%
+                          Customer acquisition cost decreased by 15% [1]
                         </li>
                       </ol>
                       <div className="pt-1">
                         <span className="inline-flex items-center gap-1.5 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-600">
                           <FileText className="h-3 w-3" />
-                          Source: Pages 4-7
+                          [1] Q4 Financial Report.pdf, page 4
                         </span>
                       </div>
                     </div>
@@ -162,25 +163,6 @@ export function HeroSection() {
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* Trust Logos */}
-      <section className="flex flex-col items-center gap-6 px-8 py-10 lg:px-[120px]">
-        <span className="font-heading text-xs font-medium uppercase tracking-[2px] text-dc-text-muted">
-          Trusted by teams at
-        </span>
-        <div className="flex flex-wrap items-center justify-center gap-10 md:gap-16">
-          {["Acme Corp", "TechFlow", "Nimbus", "Quantum", "Horizon AI"].map(
-            (name) => (
-              <span
-                key={name}
-                className="font-heading text-base font-semibold text-dc-text-muted"
-              >
-                {name}
-              </span>
-            )
-          )}
         </div>
       </section>
     </>

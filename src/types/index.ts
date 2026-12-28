@@ -44,10 +44,12 @@ export interface Message {
 }
 
 export interface SourceChunk {
+  number: number;
   chunk_id: string;
   document_id: string;
   document_title: string;
-  content_preview: string;
+  page_number: number | null;
+  content: string;
   similarity_score: number;
 }
 
@@ -74,6 +76,6 @@ export const LIMITS = {
     documents_per_day: 5,
     total_documents: 20,
     messages_per_day: 50,
-    max_file_size: 10 * 1024 * 1024, // 10MB
+    max_file_size_mb: 4, // Vercel rejects request bodies over 4.5 MB
   },
 } as const;

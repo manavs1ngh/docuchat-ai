@@ -1,71 +1,63 @@
+export interface Page {
+  text: string;
+  number?: number;
+}
+
 export interface TextChunk {
   content: string;
   chunkIndex: number;
-  metadata: { page_number?: number; char_start: number; char_end: number };
+  pageNumber?: number;
 }
 
-const SEPARATORS = ["\n\n", "\n", ". ", " ", ""];
+const SEPARATORS = ["\n\n", "\n", ". ", " "];
 const CHUNK_SIZE = 1000;
 const CHUNK_OVERLAP = 200;
 
-export function chunkText(text: string, pageCount?: number): TextChunk[] {
-  const chunks: TextChunk[] = [];
-  const rawChunks = recursiveSplit(text, SEPARATORS, CHUNK_SIZE, CHUNK_OVERLAP);
-
-  let charOffset = 0;
-  for (let i = 0; i < rawChunks.length; i++) {
-    const content = rawChunks[i];
-    const charStart = text.indexOf(content, Math.max(0, charOffset - CHUNK_OVERLAP));
-    const charEnd = charStart + content.length;
-    charOffset = charStart + content.length - CHUNK_OVERLAP;
-
-    const pageNumber = pageCount ? estimatePageNumber(charStart, text.length, pageCount) : undefined;
-
-    chunks.push({
-      content,
-      chunkIndex: i,
-      metadata: { page_number: pageNumber, char_start: charStart >= 0 ? charStart : 0, char_end: charEnd >= 0 ? charEnd : content.length },
-    });
-  }
-
-  return chunks;
+export function chunkPages(pages: Page[]): TextChunk[] {
+  return pages
+    .flatMap((page) =>
+      splitText(page.text, SEPARATORS).map((content) => ({
+        // A cut can land inside an emoji, and Postgres rejects half of one.
+        content: content.toWellFormed(),
+        pageNumber: page.number,
+      }))
+    )
+    .map((chunk, chunkIndex) => ({ ...chunk, chunkIndex }));
 }
 
-function estimatePageNumber(charPos: number, totalChars: number, totalPages: number): number {
-  return Math.min(totalPages, Math.floor((charPos / totalChars) * totalPages) + 1);
-}
+function splitText(text: string, separators: string[]): string[] {
+  if (text.length <= CHUNK_SIZE) return [text.trim()].filter(Boolean);
 
-function recursiveSplit(text: string, separators: string[], chunkSize: number, overlap: number): string[] {
-  if (text.length <= chunkSize) return [text.trim()].filter(Boolean);
+  const index = separators.findIndex((separator) => text.includes(separator));
+  if (index === -1) return splitBySize(text);
 
-  const separator = separators.find(sep => text.includes(sep)) ?? "";
-  const parts = separator ? text.split(separator) : [text];
-
+  const separator = separators[index];
   const chunks: string[] = [];
   let current = "";
 
-  for (const part of parts) {
+  for (const part of text.split(separator)) {
     const candidate = current ? current + separator + part : part;
-    if (candidate.length > chunkSize && current) {
-      chunks.push(current.trim());
-      // Overlap: keep end of current chunk
-      const overlapText = current.slice(-overlap);
-      current = overlapText + separator + part;
+    if (candidate.length > CHUNK_SIZE && current) {
+      chunks.push(current);
+      current = overlapFrom(current) + separator + part;
     } else {
       current = candidate;
     }
   }
-  if (current.trim()) chunks.push(current.trim());
+  chunks.push(current);
 
-  // Recursively split any chunks still too large
-  const result: string[] = [];
-  const nextSeparators = separators.slice(separators.indexOf(separator) + 1);
-  for (const chunk of chunks) {
-    if (chunk.length > chunkSize && nextSeparators.length > 0) {
-      result.push(...recursiveSplit(chunk, nextSeparators, chunkSize, overlap));
-    } else {
-      result.push(chunk);
-    }
+  return chunks.flatMap((chunk) => splitText(chunk, separators.slice(index + 1)));
+}
+
+function splitBySize(text: string): string[] {
+  const chunks: string[] = [];
+  for (let start = 0; start < text.length; start += CHUNK_SIZE - CHUNK_OVERLAP) {
+    chunks.push(text.slice(start, start + CHUNK_SIZE));
   }
-  return result.filter(Boolean);
+  return chunks;
+}
+
+function overlapFrom(text: string): string {
+  const tail = text.slice(-CHUNK_OVERLAP);
+  return tail.slice(tail.indexOf(" ") + 1);
 }

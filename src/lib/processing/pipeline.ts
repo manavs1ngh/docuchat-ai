@@ -1,70 +1,111 @@
-import { SupabaseClient } from "@supabase/supabase-js";
-import { extractText } from "./extractors";
-import { chunkText } from "./chunker";
-import { embedTexts } from "@/lib/embeddings/jina";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { embedPassages } from "@/lib/embeddings/jina";
+import { UserFacingError } from "@/lib/errors";
+import { getApiKeyForProvider } from "@/lib/llm/provider-factory";
+import { returnAllowance } from "@/lib/usage/allowance";
+import type { FileType } from "@/types";
+import { chunkPages, type Page } from "./chunker";
+import { extractDocx, extractImage, extractPdf } from "./extractors";
 
-export async function processDocument(
-  documentId: string,
-  userId: string,
-  storagePath: string,
-  fileType: string,
-  supabase: SupabaseClient
-) {
+const BATCH_SIZE = 50;
+// Keeps the longest document inside Jina's free per-minute limit and the 5 minute function limit.
+const MAX_CHUNKS = 1000;
+
+interface UploadedFile {
+  documentId: string;
+  userId: string;
+  storagePath: string;
+  fileType: FileType;
+  mimeType: string;
+  buffer: Buffer;
+}
+
+export async function processDocument(file: UploadedFile, supabase: SupabaseClient) {
+  const { documentId, userId, storagePath, mimeType, buffer } = file;
+
   try {
-    // Download file
-    const { data: fileData, error: downloadError } = await supabase.storage
+    const storage = await supabase.storage
       .from("documents")
-      .download(storagePath);
-    if (downloadError || !fileData) throw new Error("Failed to download file");
+      .upload(storagePath, buffer, { contentType: mimeType });
+    if (storage.error) throw storage.error;
 
-    const buffer = Buffer.from(await fileData.arrayBuffer());
-    const fileName = storagePath.split("/").pop() || "";
-
-    // Extract text
-    const { text, pageCount } = await extractText(buffer, fileType, fileName);
-
-    // Update document with preview
-    await supabase.from("documents").update({
-      extracted_text_preview: text.slice(0, 500),
-      page_count: pageCount ?? null,
-    }).eq("id", documentId);
-
-    // Chunk text
-    const chunks = chunkText(text, pageCount);
-    if (chunks.length === 0) throw new Error("No chunks generated from document");
-
-    // Embed chunks
-    const embeddings = await embedTexts(chunks.map(c => c.content));
-
-    // Insert chunks with embeddings
-    const chunkRows = chunks.map((chunk, i) => ({
-      document_id: documentId,
-      user_id: userId,
-      content: chunk.content,
-      embedding: JSON.stringify(embeddings[i]),
-      chunk_index: chunk.chunkIndex,
-      metadata: chunk.metadata,
-      token_count: Math.ceil(chunk.content.length / 4),
-    }));
-
-    // Batch insert (Supabase has row limits, insert in batches of 50)
-    for (let i = 0; i < chunkRows.length; i += 50) {
-      const batch = chunkRows.slice(i, i + 50);
-      const { error } = await supabase.from("document_chunks").insert(batch);
-      if (error) throw new Error(`Chunk insert failed: ${error.message}`);
+    const pages = await extractPages(file, supabase);
+    const chunks = chunkPages(pages);
+    if (chunks.length === 0) throw new UserFacingError("No text was found in this file.");
+    if (chunks.length > MAX_CHUNKS) {
+      throw new UserFacingError("This document is too long. Split it into smaller files and upload them separately.");
     }
 
-    // Update document status
-    await supabase.from("documents").update({
-      status: "ready",
-      chunk_count: chunks.length,
-    }).eq("id", documentId);
+    for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
+      const batch = chunks.slice(i, i + BATCH_SIZE);
+      const embeddings = await embedPassages(batch.map((chunk) => chunk.content));
 
+      const { error } = await supabase.from("document_chunks").insert(
+        batch.map((chunk, j) => ({
+          document_id: documentId,
+          user_id: userId,
+          content: chunk.content,
+          embedding: JSON.stringify(embeddings[j]),
+          chunk_index: chunk.chunkIndex,
+          metadata: { page_number: chunk.pageNumber },
+          token_count: Math.ceil(chunk.content.length / 4),
+        }))
+      );
+      if (error) throw error;
+    }
+
+    const { error } = await supabase
+      .from("documents")
+      .update({
+        status: "ready",
+        chunk_count: chunks.length,
+        page_count: pages.at(-1)?.number ?? null,
+        extracted_text_preview: chunks[0].content.slice(0, 500).toWellFormed(),
+      })
+      .eq("id", documentId);
+    if (error) throw error;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Processing failed";
-    await supabase.from("documents").update({
-      status: "error",
-      error_message: message,
-    }).eq("id", documentId);
+    console.error("Document processing failed", documentId, error);
+    await supabase.from("document_chunks").delete().eq("document_id", documentId);
+    const { data: document } = await supabase
+      .from("documents")
+      .update({
+        status: "error",
+        error_message:
+          error instanceof UserFacingError
+            ? error.message
+            : "This file could not be processed. Please delete it and try again.",
+      })
+      .eq("id", documentId)
+      .select("id")
+      .maybeSingle();
+
+    if (document) {
+      await returnAllowance(userId, "documents_count");
+    } else {
+      // The user deleted it in the meantime, possibly before the file had arrived in storage.
+      await supabase.storage.from("documents").remove([storagePath]);
+    }
+  }
+}
+
+async function extractPages(file: UploadedFile, supabase: SupabaseClient): Promise<Page[]> {
+  const pages = await readFile(file, supabase);
+  // Postgres text columns reject NUL characters.
+  return pages.map((page) => ({ ...page, text: page.text.replaceAll("\0", "") }));
+}
+
+async function readFile(file: UploadedFile, supabase: SupabaseClient): Promise<Page[]> {
+  switch (file.fileType) {
+    case "pdf":
+      return extractPdf(file.buffer);
+    case "docx":
+      return extractDocx(file.buffer);
+    case "txt":
+      return [{ text: file.buffer.toString("utf-8") }];
+    case "image": {
+      const geminiKey = await getApiKeyForProvider(file.userId, "gemini", supabase);
+      return extractImage(file.buffer, file.mimeType, geminiKey);
+    }
   }
 }

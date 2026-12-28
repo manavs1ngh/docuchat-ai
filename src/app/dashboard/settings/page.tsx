@@ -14,6 +14,7 @@ interface Profile {
 interface SettingsData {
   profile: Profile;
   configuredProviders: string[];
+  sharedProviders: string[];
 }
 
 export default function SettingsPage() {
@@ -39,7 +40,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="px-10 py-8">
+      <div className="px-6 py-8 md:px-10">
         <div className="flex flex-col gap-8 max-w-[560px]">
           <div className="flex flex-col gap-2">
             <div className="h-8 w-48 bg-[#FAFAFA] animate-pulse" />
@@ -54,7 +55,7 @@ export default function SettingsPage() {
 
   if (!data?.profile) {
     return (
-      <div className="px-10 py-8">
+      <div className="px-6 py-8 md:px-10">
         <h1 className="font-heading text-[28px] font-medium text-[#0D0D0D] tracking-[-1px]">
           Settings
         </h1>
@@ -66,7 +67,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="px-10 py-8">
+    <div className="px-6 py-8 md:px-10">
       <div className="flex flex-col gap-8">
         {/* Header */}
         <div className="flex flex-col gap-1">
@@ -85,6 +86,7 @@ export default function SettingsPage() {
           </h2>
           <ProviderSelect
             currentProvider={data.profile.preferred_provider ?? "gemini"}
+            availableProviders={[...data.configuredProviders, ...data.sharedProviders]}
             onProviderChange={(provider) =>
               setData((prev) =>
                 prev
@@ -104,7 +106,8 @@ export default function SettingsPage() {
             API Keys
           </h2>
           <p className="text-sm text-[#7A7A7A] leading-relaxed">
-            Add your own API keys to unlock unlimited usage with each provider.
+            Optional. Your key is stored encrypted, and is used instead of the shared one for
+            your chats. Daily limits still apply.
           </p>
           <ApiKeyForm
             configuredProviders={data.configuredProviders}

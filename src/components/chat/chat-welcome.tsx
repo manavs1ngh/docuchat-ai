@@ -15,7 +15,7 @@ interface ChatWelcomeProps {
 
 export function ChatWelcome({ onSend }: ChatWelcomeProps) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto p-8 text-center">
       <MessageSquare className="size-12 text-[#E42313]" />
       <div>
         <h2 className="font-heading text-2xl font-medium text-[#0D0D0D]">

@@ -1,231 +1,161 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState } from "react";
 import { FileText } from "lucide-react";
 import { ChatInput } from "./chat-input";
 import { ChatWelcome } from "./chat-welcome";
 import { MessageList } from "./message-list";
 import { ProviderBadge } from "./provider-badge";
-import type { Message, SourceChunk } from "@/types";
+import type { LLMProvider, Message, MessageRole, SourceChunk } from "@/types";
 
-interface ChatMessage {
+export interface ChatMessage {
   id: string;
-  role: string;
+  role: MessageRole;
   content: string;
   sources?: SourceChunk[] | null;
   created_at?: string;
+  error?: string;
 }
+
+type ChatEvent =
+  | { type: "chunk"; content: string }
+  | { type: "sources"; sources: SourceChunk[] }
+  | { type: "done"; conversation_id: string; provider: LLMProvider }
+  | { type: "error"; error: string };
 
 interface ChatInterfaceProps {
   conversationId?: string;
   initialDocumentIds?: string[];
   initialMessages?: Message[];
-  documentTitle?: string;
-  chunkCount?: number;
+  initialProvider?: LLMProvider;
+  title?: string;
 }
 
 export function ChatInterface({
   conversationId: initialConversationId,
   initialDocumentIds = [],
   initialMessages = [],
-  documentTitle,
-  chunkCount,
+  initialProvider,
+  title: savedTitle,
 }: ChatInterfaceProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(
-    initialMessages.map((m) => ({
-      id: m.id,
-      role: m.role,
-      content: m.content,
-      sources: m.sources,
-      created_at: m.created_at,
-    }))
-  );
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [conversationId, setConversationId] = useState<string | undefined>(
-    initialConversationId
-  );
-  const [provider, setProvider] = useState<string | null>(null);
-  const [model, setModel] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const [conversationId, setConversationId] = useState(initialConversationId);
+  const [provider, setProvider] = useState(initialProvider);
+  const title = savedTitle ?? messages[0]?.content;
 
-  const handleSend = useCallback(
-    async (content: string) => {
-      // Add user message optimistically
-      const userMsg: ChatMessage = {
-        id: `temp-user-${Date.now()}`,
-        role: "user",
-        content,
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMsg]);
+  // Leaving the page only stops listening. The server still finishes and saves the answer.
+  const request = useRef<AbortController>(null);
+  useEffect(() => () => request.current?.abort(), []);
 
-      // Create placeholder for assistant message
-      const assistantId = `temp-assistant-${Date.now()}`;
-      const assistantMsg: ChatMessage = {
-        id: assistantId,
-        role: "assistant",
-        content: "",
-        sources: null,
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
-      setIsStreaming(true);
+  async function handleSend(content: string) {
+    const answerId = crypto.randomUUID();
+    const updateAnswer = (update: (answer: ChatMessage) => Partial<ChatMessage>) =>
+      setMessages((prev) => prev.map((m) => (m.id === answerId ? { ...m, ...update(m) } : m)));
 
-      let currentSources: SourceChunk[] | null = null;
+    setMessages((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), role: "user", content },
+      { id: answerId, role: "assistant", content: "" },
+    ]);
+    setIsStreaming(true);
+    request.current = new AbortController();
 
-      try {
-        abortRef.current = new AbortController();
-
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            conversation_id: conversationId,
-            message: content,
-            document_ids: initialDocumentIds,
-          }),
-          signal: abortRef.current.signal,
-        });
-
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ error: "Request failed" }));
-          throw new Error(err.error || `HTTP ${res.status}`);
-        }
-
-        const reader = res.body?.getReader();
-        if (!reader) throw new Error("No response stream");
-
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-
-          // Parse SSE events from buffer
-          const lines = buffer.split("\n");
-          // Keep the last potentially incomplete line
-          buffer = lines.pop() || "";
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith("data: ")) continue;
-
-            const jsonStr = trimmed.slice(6);
-            if (!jsonStr) continue;
-
-            try {
-              const event = JSON.parse(jsonStr);
-
-              switch (event.type) {
-                case "sources":
-                  currentSources = event.sources ?? [];
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, sources: currentSources }
-                        : m
-                    )
-                  );
-                  break;
-
-                case "chunk":
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, content: m.content + (event.content ?? "") }
-                        : m
-                    )
-                  );
-                  break;
-
-                case "done":
-                  if (event.conversation_id) {
-                    setConversationId(event.conversation_id);
-                  }
-                  if (event.provider) {
-                    setProvider(event.provider);
-                  }
-                  if (event.model) {
-                    setModel(event.model);
-                  }
-                  // Set timestamp on completed assistant message
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, created_at: new Date().toISOString() }
-                        : m
-                    )
-                  );
-                  break;
-
-                case "error":
-                  toast.error(event.message || "An error occurred");
-                  break;
-              }
-            } catch {
-              // Skip malformed JSON lines
-            }
-          }
-        }
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === "AbortError") return;
-        const errorMessage =
-          err instanceof Error ? err.message : "Failed to send message";
-        toast.error(errorMessage);
-        // Remove empty assistant message on error
-        setMessages((prev) =>
-          prev.filter(
-            (m) => !(m.id === assistantId && !m.content)
-          )
-        );
-      } finally {
-        setIsStreaming(false);
-        abortRef.current = null;
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        signal: request.current.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          message: content,
+          document_ids: initialDocumentIds,
+        }),
+      });
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? "Something went wrong on our side. Please try again.");
       }
-    },
-    [conversationId, initialDocumentIds]
-  );
 
-  const showHeader = documentTitle || provider;
+      let finished = false;
+      for await (const event of readEvents(res.body)) {
+        switch (event.type) {
+          case "chunk":
+            updateAnswer((answer) => ({ content: answer.content + event.content }));
+            break;
+          case "sources":
+            updateAnswer(() => ({ sources: event.sources }));
+            break;
+          case "done":
+            finished = true;
+            updateAnswer(() => ({ created_at: new Date().toISOString() }));
+            setProvider(event.provider);
+            if (!conversationId) {
+              setConversationId(event.conversation_id);
+              window.history.replaceState(null, "", `/dashboard/chat/${event.conversation_id}`);
+            }
+            break;
+          case "error":
+            throw new Error(event.error);
+        }
+      }
+      if (!finished) throw new Error("The answer was cut off. Please try again.");
+    } catch (err) {
+      const reason = err instanceof Error && !(err instanceof TypeError) ? err.message : "";
+      updateAnswer(() => ({ error: reason || "Could not reach DocuChat. Check your connection and try again." }));
+    } finally {
+      setIsStreaming(false);
+    }
+  }
+
+  function handleRetry() {
+    const question = messages.at(-2);
+    if (!question) return;
+    setMessages((prev) => prev.slice(0, -2));
+    handleSend(question.content);
+  }
 
   return (
     <div className="flex h-full flex-col">
-      {/* Chat Header */}
-      {showHeader && (
-        <div className="flex items-center justify-between border-b border-[#E8E8E8] px-8 py-4">
-          <div className="flex items-center gap-2">
-            {documentTitle && (
+      {(title || provider) && (
+        <div className="flex items-center justify-between gap-3 border-b border-[#E8E8E8] px-4 py-3 md:px-8 md:py-4">
+          <div className="flex min-w-0 items-center gap-2">
+            {title && (
               <>
-                <FileText className="size-[18px] text-[#E42313]" />
-                <span className="font-heading text-base font-medium text-[#0D0D0D]">
-                  {documentTitle}
+                <FileText className="size-[18px] shrink-0 text-[#E42313]" />
+                <span className="truncate font-heading text-base font-medium text-[#0D0D0D]">
+                  {title}
                 </span>
-                {chunkCount != null && (
-                  <span className="text-[13px] text-[#7A7A7A]">
-                    {chunkCount} chunks
-                  </span>
-                )}
               </>
             )}
           </div>
-          {provider && (
-            <ProviderBadge provider={provider} model={model ?? undefined} />
-          )}
+          {provider && <ProviderBadge provider={provider} />}
         </div>
       )}
 
-      {/* Messages or Welcome */}
       {messages.length === 0 ? (
         <ChatWelcome onSend={handleSend} />
       ) : (
-        <MessageList messages={messages} isStreaming={isStreaming} />
+        <MessageList messages={messages} isStreaming={isStreaming} onRetry={handleRetry} />
       )}
 
-      {/* Input Bar */}
       <ChatInput onSend={handleSend} isLoading={isStreaming} />
     </div>
   );
+}
+
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n");
+    buffer = events.pop() ?? "";
+    for (const event of events) yield JSON.parse(event.slice("data: ".length));
+  }
 }

@@ -1,20 +1,15 @@
 export type LLMProvider = "gemini" | "claude" | "openai";
 
 export interface LLMMessage {
-  role: "system" | "user" | "assistant";
+  role: "user" | "assistant";
   content: string;
 }
 
-export interface LLMStreamOptions {
+export interface LLMPrompt {
+  system: string;
   messages: LLMMessage[];
-  model?: string;
-  temperature?: number;
-  maxTokens?: number;
 }
 
 export interface LLMProviderAdapter {
-  readonly provider: LLMProvider;
-  readonly defaultModel: string;
-  streamChat(options: LLMStreamOptions): Promise<ReadableStream<string>>;
-  generateChat(options: LLMStreamOptions): Promise<string>;
+  streamChat(prompt: LLMPrompt): AsyncIterable<string>;
 }

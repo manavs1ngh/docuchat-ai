@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
 export async function GET(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -24,18 +24,13 @@ export async function GET(
   if (!conv)
     return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const url = new URL(req.url);
-  const limit = parseInt(url.searchParams.get("limit") ?? "50");
-  const offset = parseInt(url.searchParams.get("offset") ?? "0");
-
   const { data: messages, error } = await supabase
     .from("messages")
     .select("*")
     .eq("conversation_id", id)
-    .order("created_at", { ascending: true })
-    .range(offset, offset + limit - 1);
+    .order("created_at", { ascending: false });
 
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ messages: messages ?? [] });
+  return NextResponse.json({ messages: (messages ?? []).reverse() });
 }

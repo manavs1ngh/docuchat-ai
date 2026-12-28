@@ -1,68 +1,57 @@
-import { PDFParse } from "pdf-parse";
-import mammoth from "mammoth";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import mammoth from "mammoth";
+// Must come before pdf-parse. Without it, deployments miss the PDF worker and canvas files.
+import "pdf-parse/worker";
+import { InvalidPDFException, PasswordException, PDFParse } from "pdf-parse";
+import { UserFacingError } from "@/lib/errors";
+import { describeLLMError } from "@/lib/llm/errors";
+import { MODELS } from "@/lib/llm/models";
+import type { Page } from "./chunker";
 
-export interface ExtractionResult {
-  text: string;
-  pageCount?: number;
-}
-
-export async function extractText(buffer: Buffer, fileType: string, fileName: string): Promise<ExtractionResult> {
-  switch (fileType) {
-    case "pdf": return extractPdf(buffer);
-    case "docx": return extractDocx(buffer);
-    case "txt": return extractTxt(buffer);
-    case "image": return extractImage(buffer, fileName);
-    default: throw new Error(`Unsupported file type: ${fileType}`);
-  }
-}
-
-async function extractPdf(buffer: Buffer): Promise<ExtractionResult> {
-  // pdf-parse v3 types mark methods as private but they are public at runtime
+export async function extractPdf(buffer: Buffer): Promise<Page[]> {
   const parser = new PDFParse({ data: buffer });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const p = parser as any;
-  const result = await p.getText();
-  const text: string = result.text ?? "";
-  const pageCount: number = result.total ?? 0;
-  p.destroy();
-
-  if (!text.trim()) {
-    throw new Error("PDF contains no extractable text (may be encrypted or image-only)");
+  try {
+    const { pages } = await parser.getText();
+    if (!pages.some((page) => page.text.trim())) {
+      throw new UserFacingError(
+        "This PDF has no readable text. If it is a scan, upload it as a PNG or JPG image instead."
+      );
+    }
+    return pages.map((page) => ({ text: page.text, number: page.num }));
+  } catch (error) {
+    if (error instanceof PasswordException) {
+      throw new UserFacingError("This PDF is password protected. Remove the password and upload it again.");
+    }
+    if (error instanceof InvalidPDFException) {
+      throw new UserFacingError("This PDF could not be opened. The file may be damaged.");
+    }
+    throw error;
+  } finally {
+    await parser.destroy();
   }
-  return { text, pageCount };
 }
 
-async function extractDocx(buffer: Buffer): Promise<ExtractionResult> {
-  const result = await mammoth.extractRawText({ buffer });
-  if (!result.value || result.value.trim().length === 0) {
-    throw new Error("DOCX contains no extractable text");
-  }
-  return { text: result.value };
+export async function extractDocx(buffer: Buffer): Promise<Page[]> {
+  const { value } = await mammoth.extractRawText({ buffer }).catch((error) => {
+    console.error("DOCX could not be opened", error);
+    throw new UserFacingError("This Word document could not be opened. The file may be damaged.");
+  });
+  return [{ text: value }];
 }
 
-async function extractTxt(buffer: Buffer): Promise<ExtractionResult> {
-  const text = buffer.toString("utf-8");
-  if (!text.trim()) throw new Error("File is empty");
-  return { text };
-}
+export async function extractImage(buffer: Buffer, mimeType: string, geminiKey: string): Promise<Page[]> {
+  const model = new GoogleGenerativeAI(geminiKey).getGenerativeModel({ model: MODELS.gemini.id });
 
-async function extractImage(buffer: Buffer, fileName: string): Promise<ExtractionResult> {
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-  const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+  const text = await model
+    .generateContent([
+      "Extract ALL text from this image. Return only the extracted text, nothing else. If there is no text, respond with 'NO_TEXT_FOUND'.",
+      { inlineData: { data: buffer.toString("base64"), mimeType } },
+    ])
+    .then((result) => result.response.text())
+    .catch((error) => {
+      console.error("Reading text from an image failed", error);
+      throw new UserFacingError(describeLLMError(error, "gemini"));
+    });
 
-  const mimeType = fileName.endsWith(".png") ? "image/png"
-    : fileName.endsWith(".webp") ? "image/webp"
-    : "image/jpeg";
-
-  const result = await model.generateContent([
-    "Extract ALL text from this image. Return only the extracted text, nothing else. If there is no text, respond with 'NO_TEXT_FOUND'.",
-    { inlineData: { data: buffer.toString("base64"), mimeType } },
-  ]);
-
-  const text = result.response.text();
-  if (!text || text.trim() === "NO_TEXT_FOUND") {
-    throw new Error("No text could be extracted from image");
-  }
-  return { text };
+  return [{ text: text.trim() === "NO_TEXT_FOUND" ? "" : text }];
 }

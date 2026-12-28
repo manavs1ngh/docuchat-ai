@@ -32,7 +32,11 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     .single();
 
   if (doc?.storage_path) {
-    await supabase.storage.from("documents").remove([doc.storage_path]);
+    const { error } = await supabase.storage.from("documents").remove([doc.storage_path]);
+    if (error) {
+      console.error("Could not delete the stored file", id, error);
+      return NextResponse.json({ error: "This document could not be deleted. Please try again." }, { status: 500 });
+    }
   }
 
   const { error } = await supabase.from("documents").delete().eq("id", id).eq("user_id", user.id);

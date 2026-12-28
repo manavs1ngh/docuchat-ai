@@ -60,6 +60,9 @@ export function DocumentCard({ document, onDeleted }: DocumentCardProps) {
             {formatDate(document.created_at)}
           </span>
         </div>
+        {document.status === "error" && (
+          <p className="mt-2 text-xs text-red-700">{document.error_message}</p>
+        )}
       </CardContent>
     </Card>
   );

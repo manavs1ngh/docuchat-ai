@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { MessageSquarePlus } from "lucide-react";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ConversationCard } from "@/components/conversations/conversation-card";
 import { ConversationDeleteDialog } from "@/components/conversations/conversation-delete-dialog";
+import { useList } from "@/hooks/use-list";
 import type { Conversation } from "@/types";
 
 interface ConversationWithExtra extends Conversation {
@@ -15,38 +17,26 @@ interface ConversationWithExtra extends Conversation {
 }
 
 export function ConversationList() {
-  const [conversations, setConversations] = useState<ConversationWithExtra[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: conversations, failed, reload } = useList<ConversationWithExtra>(
+    "/api/conversations",
+    "conversations"
+  );
   const [deleteTarget, setDeleteTarget] = useState<ConversationWithExtra | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/conversations");
-      if (res.ok) {
-        const data = await res.json();
-        setConversations(Array.isArray(data) ? data : data.conversations ?? []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
   function handleDeleteRequest(id: string) {
-    const conv = conversations.find((c) => c.id === id);
+    const conv = conversations?.find((c) => c.id === id);
     if (conv) setDeleteTarget(conv);
   }
 
   function handleDeleted() {
     setDeleteTarget(null);
-    load();
+    reload();
   }
 
-  if (loading) {
-    return (
+  if (!conversations) {
+    return failed ? (
+      <LoadError what="conversations" onRetry={reload} />
+    ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <Skeleton key={i} className="h-36 w-full rounded-xl" />
