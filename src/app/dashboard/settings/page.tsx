@@ -21,17 +21,12 @@ export default function SettingsPage() {
   const [data, setData] = useState<SettingsData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchSettings = useCallback(async () => {
-    try {
-      const res = await fetch("/api/settings");
-      if (!res.ok) throw new Error("Failed to load settings");
-      const json = await res.json();
-      setData(json);
-    } catch {
-      // Silently handle — page will show skeleton then empty
-    } finally {
-      setLoading(false);
-    }
+  const fetchSettings = useCallback(() => {
+    fetch("/api/settings")
+      .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+      .then(setData)
+      .catch((error) => console.error("Could not load the settings", error))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
