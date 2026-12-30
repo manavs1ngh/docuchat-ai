@@ -1,31 +1,40 @@
 "use client";
 
 import { useState } from "react";
+import { redirect, usePathname } from "next/navigation";
 import { ChatInterface } from "@/components/chat/chat-interface";
 import { DocumentSelector } from "@/components/documents/document-selector";
 import { MessageSquare, ArrowRight } from "lucide-react";
 
 export default function NewChatPage() {
+  const pathname = usePathname();
+  const [lastPathname, setLastPathname] = useState(pathname);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [started, setStarted] = useState(false);
 
-  if (started) {
-    return (
-      <div className="flex h-full flex-col">
-        <ChatInterface initialDocumentIds={selectedIds} />
-      </div>
-    );
+  // The first answer changes the URL to /dashboard/chat/[id], so coming back here means "new chat".
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    if (pathname === "/dashboard/chat") {
+      setStarted(false);
+      setSelectedIds([]);
+    }
   }
+
+  if (started) return <ChatInterface initialDocumentIds={selectedIds} />;
+
+  // Reached with the Back button: the address is a chat that started here, so open that chat.
+  if (pathname !== "/dashboard/chat") redirect(pathname);
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto p-8">
+      <div className="flex-1 overflow-y-auto px-6 py-8 md:p-8">
         <div className="mb-6">
           <h1 className="font-heading text-2xl font-medium text-[#0D0D0D]">
             New Chat
           </h1>
           <p className="mt-1 text-sm text-[#7A7A7A]">
-            Select documents and start a conversation
+            Choose the documents to ask about
           </p>
         </div>
 
@@ -46,7 +55,7 @@ export default function NewChatPage() {
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setStarted(true)}
             disabled={selectedIds.length === 0}
@@ -60,7 +69,7 @@ export default function NewChatPage() {
             onClick={() => setStarted(true)}
             className="text-sm text-[#7A7A7A] hover:text-[#0D0D0D] transition-colors"
           >
-            or chat without documents
+            or search all your documents
           </button>
         </div>
       </div>

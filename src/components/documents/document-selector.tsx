@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { FileText, FileType, FileCode, ImageIcon, Check } from "lucide-react";
+import { LoadError } from "@/components/ui/load-error";
+import { useList } from "@/hooks/use-list";
 import { cn, truncate } from "@/lib/utils";
 import type { Document } from "@/types";
 
@@ -21,24 +22,7 @@ export function DocumentSelector({
   selectedIds,
   onSelectionChange,
 }: DocumentSelectorProps) {
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchDocs() {
-      try {
-        const res = await fetch("/api/documents?status=ready");
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        setDocuments(data.documents ?? []);
-      } catch {
-        setDocuments([]);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDocs();
-  }, []);
+  const { items: documents, failed, reload } = useList<Document>("/api/documents?status=ready", "documents");
 
   const toggle = (id: string) => {
     if (selectedIds.includes(id)) {
@@ -48,8 +32,10 @@ export function DocumentSelector({
     }
   };
 
-  if (loading) {
-    return (
+  if (!documents) {
+    return failed ? (
+      <LoadError what="documents" onRetry={reload} />
+    ) : (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
           <div

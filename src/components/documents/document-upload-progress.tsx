@@ -14,13 +14,6 @@ export function DocumentUploadProgress({
 
   return (
     <div className="flex items-center gap-3 rounded-lg border bg-muted/30 px-4 py-3 text-sm">
-      {status === "uploading" && (
-        <>
-          <Loader2 className="size-4 animate-spin text-yellow-600" />
-          <span className="text-muted-foreground">Uploading document...</span>
-        </>
-      )}
-
       {status === "processing" && (
         <>
           <Loader2 className="size-4 animate-spin text-blue-600" />
@@ -34,8 +27,7 @@ export function DocumentUploadProgress({
         <>
           <CheckCircle className="size-4 text-green-600" />
           <span className="text-green-700 dark:text-green-400">
-            Ready &mdash; {chunkCount} chunk{chunkCount !== 1 ? "s" : ""}{" "}
-            created
+            Ready to chat &mdash; split into {chunkCount} searchable passage{chunkCount !== 1 ? "s" : ""}
           </span>
         </>
       )}

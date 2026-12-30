@@ -1,31 +1,27 @@
-import Link from "next/link";
+import { CONTACT_EMAIL } from "@/components/landing/footer";
 
 const sections = [
   {
-    title: "1. Information We Collect",
-    body: "We collect information you provide directly to us, including your name, email address, and documents you upload to the platform. When you use DocuChat, we process your documents to create vector embeddings for our RAG pipeline. These embeddings are stored securely in our database and are only accessible to you.",
+    title: "1. What We Store",
+    body: "Your name and email address, the files you upload, the text taken from them, your questions and the answers, and how many files and questions you use each day. If you add your own AI API keys, they are encrypted with AES-256 before they are saved.",
   },
   {
-    title: "2. How We Use Your Information",
-    body: "We use the information we collect to provide, maintain, and improve our services. Your documents are processed solely to enable the AI chat functionality. We do not use your document content to train AI models or share it with third parties. API keys you provide are encrypted at rest using AES-256 encryption.",
+    title: "2. Who Can See It",
+    body: "Your files, chats and keys are tied to your account. Database rules (Supabase Row Level Security) stop other users from reading them. The person who runs DocuChat can access the database to keep it working.",
   },
   {
-    title: "3. Data Security",
-    body: "We implement industry-standard security measures including Supabase Row Level Security (RLS), encrypted API key storage, and secure file handling. All data is transmitted over HTTPS. Documents are stored in isolated Supabase Storage buckets with per-user access controls.",
+    title: "3. AI Services We Send Text To",
+    body: "Jina AI receives the text of your documents and your questions, to make them searchable. The AI provider you choose (Google Gemini, Anthropic Claude or OpenAI) receives your question, the recent messages in that chat and the passages that match it. Images you upload are sent to Google Gemini, which reads the text in them. Each provider handles that text under its own privacy policy. On the free Gemini plan, Google may use it to improve its products, so please do not upload confidential documents.",
   },
   {
-    title: "4. Data Retention & Deletion",
-    body: "You can delete your documents and account at any time. When you delete a document, all associated data including text chunks and vector embeddings are permanently removed from our systems within 30 days. Account deletion removes all personal data, documents, and chat history.",
+    title: "4. Deleting Your Data",
+    body: "When you delete a document, the file and its searchable text are removed straight away. Chats you had about it, including the passages they quote, stay until you delete them. To delete your whole account, write to us.",
   },
   {
-    title: "5. Third-Party Services",
-    body: "DocuChat integrates with third-party AI providers (Google Gemini, Anthropic Claude, OpenAI) to process your queries. When you send a message, relevant document chunks are sent to your selected provider to generate a response. We recommend reviewing each provider\u2019s privacy policy. No document data is shared by these providers beyond the scope of individual API requests.",
+    title: "5. Contact Us",
+    body: `Questions about this policy? Write to ${CONTACT_EMAIL}.`,
   },
-  {
-    title: "6. Contact Us",
-    body: "If you have any questions about this Privacy Policy, please contact us at privacy@docuchat.ai.",
-  },
-] as const;
+];
 
 export default function PrivacyPage() {
   return (
@@ -36,7 +32,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-dc-text-secondary">
-          Last updated: March 1, 2026
+          Last updated: December 28, 2026
         </p>
       </section>
 
@@ -53,33 +49,6 @@ export default function PrivacyPage() {
           </div>
         ))}
       </section>
-
-      {/* Footer */}
-      <footer className="flex flex-col items-center justify-between gap-4 border-t border-dc-border bg-dc-surface px-8 py-6 sm:flex-row lg:px-[120px]">
-        <span className="text-xs text-dc-text-muted">
-          2026 DocuChat. All rights reserved.
-        </span>
-        <div className="flex items-center gap-6">
-          <Link
-            href="/privacy"
-            className="text-xs font-medium text-dc-red"
-          >
-            Privacy
-          </Link>
-          <a
-            href="#"
-            className="text-xs text-dc-text-secondary transition-colors hover:text-dc-text"
-          >
-            Terms
-          </a>
-          <a
-            href="#"
-            className="text-xs text-dc-text-secondary transition-colors hover:text-dc-text"
-          >
-            Contact
-          </a>
-        </div>
-      </footer>
     </>
   );
 }

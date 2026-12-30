@@ -21,14 +21,15 @@ export function SidebarNavItem({
   onClick,
 }: SidebarNavItemProps) {
   const pathname = usePathname();
-  const isActive = pathname === href;
+  const isActive =
+    pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
 
   return (
     <Link
       href={href}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-2 px-3 py-2.5 text-sm transition-colors w-full",
+        "flex items-center gap-3 px-3 py-2.5 text-sm transition-colors w-full",
         isActive
           ? cn("font-medium text-[#0D0D0D]", activeClassName || "bg-[#F0F0F0]")
           : "text-[#7A7A7A] hover:bg-[#F0F0F0] hover:text-[#0D0D0D]"

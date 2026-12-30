@@ -8,8 +8,8 @@ export function TechStackSection() {
         Ready to chat with your documents?
       </h2>
       <p className="max-w-[560px] text-center text-base text-dc-text-secondary">
-        Join thousands of professionals who save hours every week by letting AI
-        read their documents for them.
+        Upload a file, ask a question, and check the answer against the
+        original text.
       </p>
       <Link
         href="/signup"

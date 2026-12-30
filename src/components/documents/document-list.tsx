@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useState, forwardRef } from "react";
+import { useEffect, useImperativeHandle, forwardRef } from "react";
 import { FileText } from "lucide-react";
+import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useList } from "@/hooks/use-list";
 import { DocumentCard } from "./document-card";
 import type { Document } from "@/types";
 
@@ -12,35 +14,24 @@ export interface DocumentListHandle {
 
 export const DocumentList = forwardRef<DocumentListHandle>(
   function DocumentList(_props, ref) {
-    const [documents, setDocuments] = useState<Document[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const { items: documents, failed, reload } = useList<Document>("/api/documents", "documents");
 
-    const fetchDocuments = useCallback(async () => {
-      try {
-        const res = await fetch("/api/documents");
-        if (!res.ok) return;
-        const data = await res.json();
-        setDocuments(data.documents ?? data);
-      } catch {
-        // silently fail — user will see empty state
-      } finally {
-        setIsLoading(false);
-      }
-    }, []);
+    useImperativeHandle(ref, () => ({ refresh: reload }), [reload]);
 
-    useImperativeHandle(ref, () => ({ refresh: fetchDocuments }), [
-      fetchDocuments,
-    ]);
-
+    const isProcessing = documents?.some((doc) => doc.status === "processing");
     useEffect(() => {
-      fetchDocuments();
-    }, [fetchDocuments]);
+      if (!isProcessing) return;
+      const interval = setInterval(reload, 2000);
+      return () => clearInterval(interval);
+    }, [isProcessing, reload]);
 
-    if (isLoading) {
-      return (
+    if (!documents) {
+      return failed ? (
+        <LoadError what="documents" onRetry={reload} />
+      ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-[130px] rounded-xl" />
+            <Skeleton key={i} className="h-[130px]" />
           ))}
         </div>
       );
@@ -48,13 +39,13 @@ export const DocumentList = forwardRef<DocumentListHandle>(
 
     if (documents.length === 0) {
       return (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-muted">
-            <FileText className="size-6 text-muted-foreground" />
+        <div className="flex flex-col items-center justify-center gap-3 border border-dashed border-dc-border py-16 text-center">
+          <div className="flex size-12 items-center justify-center bg-dc-surface">
+            <FileText className="size-6 text-dc-text-secondary" />
           </div>
           <div>
-            <p className="text-sm font-medium">No documents yet</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm font-medium text-dc-text">No documents yet</p>
+            <p className="text-xs text-dc-text-secondary">
               Upload your first document to get started
             </p>
           </div>
@@ -68,7 +59,7 @@ export const DocumentList = forwardRef<DocumentListHandle>(
           <DocumentCard
             key={doc.id}
             document={doc}
-            onDeleted={fetchDocuments}
+            onDeleted={reload}
           />
         ))}
       </div>

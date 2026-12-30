@@ -1,77 +1,32 @@
-import { GoogleGenerativeAI, Content } from "@google/generative-ai";
-import { LLMProviderAdapter, LLMStreamOptions, LLMMessage } from "../types";
+import { GoogleGenerativeAI, type GenerationConfig } from "@google/generative-ai";
+import { MAX_OUTPUT_TOKENS, MODELS } from "../models";
+import type { LLMPrompt, LLMProviderAdapter } from "../types";
 
 export class GeminiAdapter implements LLMProviderAdapter {
-  readonly provider = "gemini" as const;
-  readonly defaultModel = "gemini-2.0-flash";
-
   private client: GoogleGenerativeAI;
 
   constructor(apiKey: string) {
     this.client = new GoogleGenerativeAI(apiKey);
   }
 
-  async streamChat(options: LLMStreamOptions): Promise<ReadableStream<string>> {
-    const { systemInstruction, contents } = this.buildContents(options.messages);
+  async *streamChat({ system, messages }: LLMPrompt) {
     const model = this.client.getGenerativeModel({
-      model: options.model ?? this.defaultModel,
-      systemInstruction: systemInstruction || undefined,
+      model: MODELS.gemini.id,
+      systemInstruction: system,
+      // thinkingConfig is a valid API field that this SDK version has no type for.
       generationConfig: {
-        temperature: options.temperature ?? 0.3,
-        maxOutputTokens: options.maxTokens ?? 2048,
-      },
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        thinkingConfig: { thinkingLevel: "low" },
+      } as GenerationConfig,
     });
 
-    const result = await model.generateContentStream({ contents });
-
-    return new ReadableStream<string>({
-      async start(controller) {
-        try {
-          for await (const chunk of result.stream) {
-            const text = chunk.text();
-            if (text) controller.enqueue(text);
-          }
-          controller.close();
-        } catch (error) {
-          controller.error(error);
-        }
-      },
-    });
-  }
-
-  async generateChat(options: LLMStreamOptions): Promise<string> {
-    const { systemInstruction, contents } = this.buildContents(options.messages);
-    const model = this.client.getGenerativeModel({
-      model: options.model ?? this.defaultModel,
-      systemInstruction: systemInstruction || undefined,
-      generationConfig: {
-        temperature: options.temperature ?? 0.3,
-        maxOutputTokens: options.maxTokens ?? 2048,
-      },
+    const { stream } = await model.generateContentStream({
+      contents: messages.map((msg) => ({
+        role: msg.role === "assistant" ? "model" : "user",
+        parts: [{ text: msg.content }],
+      })),
     });
 
-    const result = await model.generateContent({ contents });
-    return result.response.text();
-  }
-
-  private buildContents(messages: LLMMessage[]): {
-    systemInstruction: string | null;
-    contents: Content[];
-  } {
-    let systemInstruction: string | null = null;
-    const contents: Content[] = [];
-
-    for (const msg of messages) {
-      if (msg.role === "system") {
-        systemInstruction = msg.content;
-      } else {
-        contents.push({
-          role: msg.role === "assistant" ? "model" : "user",
-          parts: [{ text: msg.content }],
-        });
-      }
-    }
-
-    return { systemInstruction, contents };
+    for await (const chunk of stream) yield chunk.text();
   }
 }

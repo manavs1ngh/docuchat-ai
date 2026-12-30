@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export function useDocumentStatus(documentId: string | null, initialStatus?: string) {
-  const [status, setStatus] = useState(initialStatus ?? "uploading");
+export function useDocumentStatus(documentId: string) {
+  const [status, setStatus] = useState("processing");
   const [chunkCount, setChunkCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!documentId || status === "ready" || status === "error") return;
+    if (status === "ready" || status === "error") return;
 
     const interval = setInterval(async () => {
       const res = await fetch(`/api/documents/${documentId}/status`);

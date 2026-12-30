@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, MessageSquare } from "lucide-react";
@@ -39,6 +39,14 @@ function GitHubIcon() {
 }
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
@@ -110,8 +118,8 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen">
       {/* ── Form Side ── */}
-      <div className="flex flex-1 items-center justify-center px-[80px] py-[60px]">
-        <div className="flex flex-col gap-8">
+      <div className="flex flex-1 items-center justify-center px-6 py-[60px] sm:px-[80px]">
+        <div className="flex w-full max-w-[380px] flex-col gap-8">
           {/* Logo */}
           <div className="flex items-center gap-2">
             <div className="flex size-6 items-center justify-center bg-[#E42313]">
@@ -133,7 +141,7 @@ export default function LoginPage() {
           </div>
 
           {/* Social buttons */}
-          <div className="flex w-[380px] flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <button
               type="button"
               onClick={handleGoogleLogin}
@@ -163,14 +171,14 @@ export default function LoginPage() {
           </div>
 
           {/* Divider */}
-          <div className="flex w-[380px] items-center gap-4">
+          <div className="flex items-center gap-4">
             <div className="h-px flex-1 bg-[#E8E8E8]" />
             <span className="text-[12px] text-[#B0B0B0]">or</span>
             <div className="h-px flex-1 bg-[#E8E8E8]" />
           </div>
 
           {/* Form */}
-          <form onSubmit={handleLogin} className="flex w-[380px] flex-col gap-4">
+          <form onSubmit={handleLogin} className="flex flex-col gap-4">
             {error && (
               <div className="bg-red-50 px-4 py-3 text-[13px] text-[#E42313]">
                 {error}

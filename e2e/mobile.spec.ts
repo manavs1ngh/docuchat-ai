@@ -5,7 +5,7 @@ test.describe("Mobile Responsive", () => {
 
   test("landing page is responsive on mobile", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: /chat with your documents/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /chat with your documents using ai/i })).toBeVisible();
     // No horizontal scrollbar
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);

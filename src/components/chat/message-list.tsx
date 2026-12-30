@@ -2,17 +2,15 @@
 
 import { useRef, useEffect } from "react";
 import { MessageBubble } from "./message-bubble";
-import type { Message } from "@/types";
+import type { ChatMessage } from "./chat-interface";
 
 interface MessageListProps {
-  messages: (
-    | Message
-    | { role: string; content: string; sources?: any[] | null; created_at?: string }
-  )[];
+  messages: ChatMessage[];
   isStreaming: boolean;
+  onRetry: () => void;
 }
 
-export function MessageList({ messages, isStreaming }: MessageListProps) {
+export function MessageList({ messages, isStreaming, onRetry }: MessageListProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -21,14 +19,15 @@ export function MessageList({ messages, isStreaming }: MessageListProps) {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="flex flex-col gap-6 p-8">
+      <div className="flex flex-col gap-6 px-4 py-6 md:p-8">
         {messages.map((message, index) => {
           const isLast = index === messages.length - 1;
           return (
             <MessageBubble
-              key={"id" in message ? message.id : `msg-${index}`}
+              key={message.id}
               message={message}
-              isStreaming={isLast && isStreaming && message.role === "assistant"}
+              isStreaming={isLast && isStreaming}
+              onRetry={isLast && !isStreaming ? onRetry : undefined}
             />
           );
         })}

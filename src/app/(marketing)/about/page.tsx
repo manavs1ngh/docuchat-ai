@@ -48,8 +48,8 @@ export default function AboutPage() {
               Accuracy First
             </h3>
             <p className="text-sm leading-[1.5] text-dc-text-secondary">
-              Every answer is grounded in your actual documents with source
-              citations for transparency, no guessing.
+              Answers come from your own documents and list the passages they
+              used, so you can check them yourself.
             </p>
           </div>
 
@@ -60,8 +60,8 @@ export default function AboutPage() {
               Privacy by Design
             </h3>
             <p className="text-sm leading-[1.5] text-dc-text-secondary">
-              Your documents never leave your control. Enterprise-level
-              security, encrypted storage, and no training on your data.
+              Other users cannot open your files or chats. We tell you exactly
+              which AI services see your text, and deleting a file removes it.
             </p>
           </div>
 
@@ -72,8 +72,8 @@ export default function AboutPage() {
               Provider Freedom
             </h3>
             <p className="text-sm leading-[1.5] text-dc-text-secondary">
-              Choose between Gemini, Claude, and OpenAI. Bring your own API keys
-              for unlimited usage on your terms.
+              Choose between Gemini, Claude, and OpenAI, and switch at any time.
+              You can also use your own API keys, which are stored encrypted.
             </p>
           </div>
         </div>
@@ -120,36 +120,6 @@ export default function AboutPage() {
           No credit card required
         </span>
       </section>
-
-      {/* Footer (dark) */}
-      <footer className="flex flex-col items-center justify-between gap-4 bg-dc-dark px-8 py-6 sm:flex-row lg:px-[120px]">
-        <div className="flex items-center gap-2">
-          <div className="h-5 w-5 bg-dc-red" />
-          <span className="text-xs text-dc-text-secondary">
-            2026 DocuChat. All rights reserved.
-          </span>
-        </div>
-        <div className="flex items-center gap-6">
-          <Link
-            href="/privacy"
-            className="text-xs text-dc-text-secondary transition-colors hover:text-white"
-          >
-            Privacy
-          </Link>
-          <a
-            href="#"
-            className="text-xs text-dc-text-secondary transition-colors hover:text-white"
-          >
-            Terms
-          </a>
-          <a
-            href="#"
-            className="text-xs text-dc-text-secondary transition-colors hover:text-white"
-          >
-            Contact
-          </a>
-        </div>
-      </footer>
     </>
   );
 }

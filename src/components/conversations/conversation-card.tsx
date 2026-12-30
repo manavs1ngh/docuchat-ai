@@ -50,7 +50,7 @@ export function ConversationCard({ conversation, onDelete }: ConversationCardPro
           <ProviderBadge provider={conversation.provider} />
           <span className="flex items-center gap-1">
             <FileText className="size-3" />
-            {conversation.document_ids.length} doc{conversation.document_ids.length !== 1 ? "s" : ""}
+            {conversation.document_ids.length || "All"} doc{conversation.document_ids.length !== 1 ? "s" : ""}
           </span>
           {conversation.message_count != null && (
             <span className="flex items-center gap-1">

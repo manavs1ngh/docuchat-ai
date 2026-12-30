@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { LIMITS } from "@/types";
 
 // -- SVG icons for social buttons --
 function GoogleIcon() {
@@ -148,8 +149,8 @@ export default function SignupPage() {
   return (
     <div className="flex min-h-screen">
       {/* ── Form Side ── */}
-      <div className="flex flex-1 items-center justify-center px-[80px] py-[60px]">
-        <div className="flex flex-col gap-8">
+      <div className="flex flex-1 items-center justify-center px-6 py-[60px] sm:px-[80px]">
+        <div className="flex w-full max-w-[380px] flex-col gap-8">
           {/* Logo */}
           <div className="flex items-center gap-2">
             <div className="flex size-6 items-center justify-center bg-[#E42313]">
@@ -171,7 +172,7 @@ export default function SignupPage() {
           </div>
 
           {/* Social buttons */}
-          <div className="flex w-[380px] flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <button
               type="button"
               onClick={handleGoogleSignup}
@@ -201,14 +202,14 @@ export default function SignupPage() {
           </div>
 
           {/* Divider */}
-          <div className="flex w-[380px] items-center gap-4">
+          <div className="flex items-center gap-4">
             <div className="h-px flex-1 bg-[#E8E8E8]" />
             <span className="text-[12px] text-[#B0B0B0]">or</span>
             <div className="h-px flex-1 bg-[#E8E8E8]" />
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSignup} className="flex w-[380px] flex-col gap-4">
+          <form onSubmit={handleSignup} className="flex flex-col gap-4">
             {error && (
               <div className="bg-red-50 px-4 py-3 text-[13px] text-[#E42313]">
                 {error}
@@ -309,42 +310,31 @@ export default function SignupPage() {
           <div className="mt-4 flex gap-10">
             <div className="flex flex-col gap-1">
               <span className="font-heading text-[28px] font-semibold text-[#E42313]">
-                50K+
+                {LIMITS.free.total_documents}
               </span>
-              <span className="text-[12px] text-[#7A7A7A]">Documents processed</span>
+              <span className="text-[12px] text-[#7A7A7A]">Documents, free</span>
             </div>
             <div className="flex flex-col gap-1">
               <span className="font-heading text-[28px] font-semibold text-[#E42313]">
-                99.2%
+                {LIMITS.free.messages_per_day}
               </span>
-              <span className="text-[12px] text-[#7A7A7A]">Accuracy rate</span>
+              <span className="text-[12px] text-[#7A7A7A]">Questions a day</span>
             </div>
             <div className="flex flex-col gap-1">
               <span className="font-heading text-[28px] font-semibold text-[#E42313]">
-                2.1s
+                3
               </span>
-              <span className="text-[12px] text-[#7A7A7A]">Avg. response time</span>
+              <span className="text-[12px] text-[#7A7A7A]">AI providers</span>
             </div>
           </div>
         </div>
 
-        {/* Testimonial */}
-        <div className="flex flex-col gap-4 border border-[#2A2A2A] p-6">
+        <div className="flex flex-col gap-2 border border-[#2A2A2A] p-6">
+          <p className="text-[14px] font-medium text-white">Check every answer</p>
           <p className="text-[14px] leading-[1.6] text-[#AAAAAA]">
-            &ldquo;DocuChat transformed how our team handles documentation.
-            We went from spending hours searching through files to getting
-            instant answers. It&apos;s like having a research assistant that
-            never sleeps.&rdquo;
+            Answers list the passages they used, with page numbers for PDFs,
+            so you never have to take the AI&apos;s word for it.
           </p>
-          <div className="flex items-center gap-3">
-            <div className="flex size-8 items-center justify-center rounded-full bg-[#2A2A2A] text-[12px] font-medium text-[#AAAAAA]">
-              SK
-            </div>
-            <div>
-              <p className="text-[13px] font-medium text-white">Sarah Kim</p>
-              <p className="text-[12px] text-[#7A7A7A]">Head of Research, TechCorp</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

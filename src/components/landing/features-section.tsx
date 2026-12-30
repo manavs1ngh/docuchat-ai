@@ -44,7 +44,7 @@ const features = [
     icon: FileText,
     title: "Source Citations",
     description:
-      "Every answer includes precise references to the original document pages and sections.",
+      "Answers list the passages they used, with page numbers for PDFs. Open one to read the original text.",
   },
 ] as const;
 
@@ -61,7 +61,7 @@ export function FeaturesSection() {
             Three steps to smarter documents
           </h2>
           <p className="text-center text-base text-dc-text-secondary">
-            From upload to insight in under a minute
+            Upload a file, ask a question, check the source
           </p>
         </div>
 

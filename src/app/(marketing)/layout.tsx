@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Footer } from "@/components/landing/footer";
 
 export default function MarketingLayout({
   children,
@@ -9,7 +10,7 @@ export default function MarketingLayout({
     <div className="flex min-h-screen flex-col">
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-dc-border bg-white">
-        <nav className="flex h-auto items-center justify-between px-12 py-4">
+        <nav className="flex h-auto items-center justify-between px-6 py-4 md:px-12">
           {/* Left: Logo */}
           <Link href="/" className="flex items-center gap-2.5">
             <div className="h-7 w-7 bg-dc-red" />
@@ -22,18 +23,18 @@ export default function MarketingLayout({
           <div className="flex items-center gap-8">
             {/* Nav Links */}
             <div className="hidden items-center gap-8 md:flex">
-              <a
-                href="#features"
+              <Link
+                href="/#features"
                 className="text-sm text-dc-text-secondary transition-colors hover:text-dc-text"
               >
                 Features
-              </a>
-              <a
-                href="#pricing"
+              </Link>
+              <Link
+                href="/#pricing"
                 className="text-sm text-dc-text-secondary transition-colors hover:text-dc-text"
               >
                 Pricing
-              </a>
+              </Link>
               <Link
                 href="/about"
                 className="text-sm text-dc-text-secondary transition-colors hover:text-dc-text"
@@ -63,6 +64,8 @@ export default function MarketingLayout({
 
       {/* Page content */}
       <main className="flex-1">{children}</main>
+
+      <Footer />
     </div>
   );
 }

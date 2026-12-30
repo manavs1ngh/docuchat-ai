@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   FileText,
   MessageSquare,
+  History,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const navItems = [
     label: "Chat",
     activeClassName: "bg-[#E42313] text-white",
   },
+  { href: "/dashboard/conversations", icon: History, label: "Conversations" },
   { href: "/dashboard/settings", icon: Settings, label: "Settings" },
 ];
 
@@ -47,8 +49,8 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     router.push("/login");
   }
 
-  const initial = email ? email.charAt(0).toUpperCase() : "?";
   const displayName = fullName || email?.split("@")[0] || "User";
+  const initial = displayName.charAt(0).toUpperCase();
 
   return (
     <div className="flex h-full w-full flex-col justify-between bg-white border-r border-[#E8E8E8] px-5 py-6">

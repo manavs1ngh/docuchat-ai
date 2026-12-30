@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
+@theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
@@ -113,4 +113,52 @@
 
 .font-body {
   font-family: var(--font-inter), sans-serif;
+}
+
+/* Formatting for AI answers, which arrive as markdown */
+.markdown > * + * {
+  margin-top: 0.75em;
+}
+.markdown :is(h1, h2, h3, h4) {
+  font-family: var(--font-space-grotesk), sans-serif;
+  font-weight: 600;
+}
+.markdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li + li {
+  margin-top: 0.25em;
+}
+.markdown a {
+  color: var(--color-dc-red);
+  text-decoration: underline;
+}
+.markdown :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.markdown code {
+  background: var(--sidebar-accent);
+  padding: 0.1em 0.3em;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+.markdown pre {
+  background: var(--sidebar-accent);
+  padding: 0.75em 1em;
+}
+.markdown pre code {
+  padding: 0;
+}
+.markdown :is(th, td) {
+  border: 1px solid var(--border);
+  padding: 0.35em 0.7em;
+  text-align: left;
 }

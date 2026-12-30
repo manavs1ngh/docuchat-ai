@@ -3,37 +3,29 @@
 import { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { MODELS } from "@/lib/llm/models";
+import type { LLMProvider } from "@/types";
 
-const providers = [
-  {
-    id: "gemini",
-    label: "Google Gemini",
-    model: "Gemini 2.0 Flash",
-  },
-  {
-    id: "claude",
-    label: "Anthropic Claude",
-    model: "Requires API key",
-  },
-  {
-    id: "openai",
-    label: "OpenAI",
-    model: "Requires API key",
-  },
+const providers: { id: LLMProvider; label: string }[] = [
+  { id: "gemini", label: "Google Gemini" },
+  { id: "claude", label: "Anthropic Claude" },
+  { id: "openai", label: "OpenAI" },
 ];
 
 interface ProviderSelectProps {
   currentProvider: string;
+  availableProviders: string[];
   onProviderChange: (provider: string) => void;
 }
 
 export function ProviderSelect({
   currentProvider,
+  availableProviders,
   onProviderChange,
 }: ProviderSelectProps) {
   const [loading, setLoading] = useState<string | null>(null);
 
-  async function handleSelect(providerId: string) {
+  async function handleSelect(providerId: LLMProvider) {
     if (providerId === currentProvider) return;
     setLoading(providerId);
     try {
@@ -47,7 +39,7 @@ export function ProviderSelect({
         throw new Error(data.error || "Failed to update provider");
       }
       onProviderChange(providerId);
-      toast.success(`Default provider set to ${providerId}`);
+      toast.success(`DocuChat will now answer with ${MODELS[providerId].name}`);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to update provider"
@@ -81,7 +73,10 @@ export function ProviderSelect({
                 <span className="text-sm font-medium text-[#0D0D0D]">
                   {p.label}
                 </span>
-                <span className="text-[13px] text-[#7A7A7A]">{p.model}</span>
+                <span className="text-[13px] text-[#7A7A7A]">
+                  {MODELS[p.id].label}
+                  {!availableProviders.includes(p.id) && " (add your API key below to use it)"}
+                </span>
               </div>
             </div>
             {isActive && (
