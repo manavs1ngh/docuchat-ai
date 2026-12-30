@@ -3,7 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
 export const dynamic = "force-dynamic";
 
-// Called once a day by the cron job in vercel.json, because Supabase pauses free projects that nobody uses.
+// Called four times a day by the cron jobs in vercel.json, because Supabase pauses free projects with too few requests.
 export async function GET() {
   const { error } = await createServiceRoleClient().from("profiles").select("id").limit(1);
   if (error) console.error("Health check failed", error);
